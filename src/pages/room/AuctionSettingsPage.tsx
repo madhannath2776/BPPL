@@ -24,7 +24,6 @@ export function AuctionSettingsPage() {
   const [allowMultiOwner, setAllowMultiOwner] = useState(auction.allow_multiple_owners_per_team)
   const [retentionEnabled, setRetentionEnabled] = useState(auction.retention_enabled)
   const [maxRetained, setMaxRetained] = useState(auction.max_retained_players)
-  const [rtmEnabled, setRtmEnabled] = useState(auction.rtm_enabled)
   const [saving, setSaving] = useState(false)
 
   const handleSave = async (e: React.FormEvent) => {
@@ -43,7 +42,7 @@ export function AuctionSettingsPage() {
         allow_multiple_owners_per_team: allowMultiOwner,
         retention_enabled: retentionEnabled,
         max_retained_players: retentionEnabled ? maxRetained : 0,
-        rtm_enabled: rtmEnabled,
+        rtm_enabled: false,
       })
       await resync()
       notify({ title: 'Auction settings saved', variant: 'success' })
@@ -157,7 +156,7 @@ export function AuctionSettingsPage() {
             />
           </label>
           <label className="flex items-center justify-between rounded-xl border border-stadium-border bg-stadium-deep p-3 text-sm">
-            <span>Enable Retention</span>
+            <span>Enable Direct Team Retention</span>
             <input
               type="checkbox"
               checked={retentionEnabled}
@@ -175,15 +174,6 @@ export function AuctionSettingsPage() {
               onChange={(e) => setMaxRetained(Number(e.target.value))}
             />
           )}
-          <label className="flex items-center justify-between rounded-xl border border-stadium-border bg-stadium-deep p-3 text-sm">
-            <span>Enable RTM</span>
-            <input
-              type="checkbox"
-              checked={rtmEnabled}
-              onChange={(e) => setRtmEnabled(e.target.checked)}
-              className="h-4 w-4 accent-amber-400"
-            />
-          </label>
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-3 pt-2">

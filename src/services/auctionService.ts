@@ -418,28 +418,20 @@ export async function confirmUnsold(auctionId: string): Promise<AuctionState> {
   return data as AuctionState
 }
 
-export async function retainPlayer(
-  auctionId: string,
-  auctionPlayerId: string,
-  teamId: string,
-  price: number
-): Promise<void> {
+export async function retainPlayer(auctionId: string, auctionPlayerId: string): Promise<void> {
   const supabase = getSupabaseClient()
   const { error } = await supabase.rpc('retain_player', {
     p_auction_id: auctionId,
     p_auction_player_id: auctionPlayerId,
-    p_team_id: teamId,
-    p_retention_price: price,
   })
   if (error) throw error
 }
 
-export async function exerciseRtm(auctionId: string, auctionPlayerId: string, rtmTeamId: string): Promise<void> {
+export async function unretainPlayer(auctionId: string, auctionPlayerId: string): Promise<void> {
   const supabase = getSupabaseClient()
-  const { error } = await supabase.rpc('exercise_rtm', {
+  const { error } = await supabase.rpc('unretain_player', {
     p_auction_id: auctionId,
     p_auction_player_id: auctionPlayerId,
-    p_rtm_team_id: rtmTeamId,
   })
   if (error) throw error
 }

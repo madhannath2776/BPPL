@@ -50,13 +50,13 @@ export function AuctionRoomLayout({
     { label: 'Purse & Budget', to: `${base}/purse`, icon: Wallet },
     { label: 'Sold', to: `${base}/sold`, icon: Sparkles },
     { label: 'Unsold', to: `${base}/unsold`, icon: Activity },
+    { label: 'Retention', to: `${base}/retention`, icon: Sparkles },
     { label: 'History', to: `${base}/history`, icon: History },
     { label: 'Reports', to: `${base}/reports`, icon: BarChart3 },
     ...(isAdmin
       ? [
           { label: 'Players & CSV', to: `${base}/players`, icon: ClipboardList },
           { label: 'Teams', to: `${base}/teams`, icon: Users },
-          { label: 'Retention / RTM', to: `${base}/retention`, icon: Sparkles },
           { label: 'Settings', to: `${base}/settings`, icon: Settings },
           { label: 'Audit Logs', to: `${base}/audit`, icon: ShieldAlert },
         ]

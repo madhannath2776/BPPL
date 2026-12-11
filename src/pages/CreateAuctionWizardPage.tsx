@@ -83,7 +83,6 @@ export function CreateAuctionWizardPage() {
   const [homeCountry, setHomeCountry] = useState('India')
   const [retentionEnabled, setRetentionEnabled] = useState(true)
   const [maxRetainedPlayers, setMaxRetainedPlayers] = useState(4)
-  const [rtmEnabled, setRtmEnabled] = useState(true)
   const [bidTimerSeconds, setBidTimerSeconds] = useState(30)
   const [timerExtensionSeconds, setTimerExtensionSeconds] = useState(10)
   const [timerExtensionThresholdSeconds, setTimerExtensionThresholdSeconds] = useState(5)
@@ -208,7 +207,7 @@ export function CreateAuctionWizardPage() {
         home_country: homeCountry.trim() || 'India',
         retention_enabled: retentionEnabled,
         max_retained_players: retentionEnabled ? maxRetainedPlayers : 0,
-        rtm_enabled: rtmEnabled,
+        rtm_enabled: false,
         allow_spectators: allowSpectators,
         allow_multiple_owners_per_team: allowMultipleOwners,
         open_lobby: openLobby,
@@ -536,7 +535,7 @@ export function CreateAuctionWizardPage() {
 
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <label className="flex items-center justify-between rounded-xl border border-stadium-border bg-stadium-deep/80 p-3.5 text-sm">
-                    <span>Enable Player Retention</span>
+                    <span>Enable Direct Team Retention</span>
                     <input
                       type="checkbox"
                       checked={retentionEnabled}
@@ -554,15 +553,6 @@ export function CreateAuctionWizardPage() {
                       onChange={(e) => setMaxRetainedPlayers(Number(e.target.value))}
                     />
                   )}
-                  <label className="flex items-center justify-between rounded-xl border border-stadium-border bg-stadium-deep/80 p-3.5 text-sm">
-                    <span>Enable Right to Match (RTM)</span>
-                    <input
-                      type="checkbox"
-                      checked={rtmEnabled}
-                      onChange={(e) => setRtmEnabled(e.target.checked)}
-                      className="h-4 w-4 accent-amber-400"
-                    />
-                  </label>
                   <label className="flex items-center justify-between rounded-xl border border-stadium-border bg-stadium-deep/80 p-3.5 text-sm">
                     <span>Allow Spectators</span>
                     <input
@@ -754,9 +744,9 @@ export function CreateAuctionWizardPage() {
                     <p>Squad Size: <span className="text-white">{squadMinimum} – {squadMaximum}</span></p>
                     <p>Timer: <span className="text-white">{bidTimerSeconds}s (+{timerExtensionSeconds}s anti-snipe)</span></p>
                     <p>
-                      Retention / RTM:{' '}
+                      Team Retention:{' '}
                       <span className="text-white">
-                        {retentionEnabled ? `Max ${maxRetainedPlayers}` : 'Off'} / {rtmEnabled ? 'On' : 'Off'}
+                        {retentionEnabled ? `Max ${maxRetainedPlayers} per team (post-auction)` : 'Off'}
                       </span>
                     </p>
                   </div>
