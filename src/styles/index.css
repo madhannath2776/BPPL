@@ -1,0 +1,44 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    color-scheme: dark;
+  }
+
+  body {
+    @apply bg-stadium-navy text-slate-100 font-sans;
+    background-image:
+      radial-gradient(circle at 15% 10%, rgba(245, 158, 11, 0.08), transparent 36%),
+      radial-gradient(circle at 85% 12%, rgba(16, 185, 129, 0.08), transparent 34%),
+      linear-gradient(180deg, #060A13 0%, #09101E 60%, #050811 100%);
+    min-height: 100vh;
+  }
+}
+
+@layer components {
+  .stadium-card {
+    @apply rounded-2xl border border-stadium-border/80 bg-stadium-surface/90 backdrop-blur-md shadow-stadium;
+  }
+
+  .stadium-glass {
+    @apply rounded-2xl border border-white/10 bg-white/[0.04] backdrop-blur-md;
+  }
+
+  .gold-pill {
+    @apply inline-flex items-center gap-1.5 rounded-full border border-gold-400/30 bg-gold-500/10 px-3 py-1 text-xs font-semibold text-gold-300;
+  }
+
+  .pitch-pill {
+    @apply inline-flex items-center gap-1.5 rounded-full border border-pitch-400/30 bg-pitch-500/10 px-3 py-1 text-xs font-semibold text-pitch-400;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

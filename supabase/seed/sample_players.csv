@@ -1,0 +1,13 @@
+external_player_id,player_name,nationality,age,player_role,batting_style,bowling_style,player_category,base_price,previous_team,photo_url,matches,runs,wickets,strike_rate,economy
+BTPL001,Aarav Sharma,India,27,batter,Right-hand bat,Right-arm offbreak,Marquee,2000000,Mumbai Mavericks,,82,2845,4,141.6,
+BTPL002,Liam Vance,Australia,29,all-rounder,Left-hand bat,Right-arm fast,Marquee,2000000,Sydney Strikers,,95,1980,88,148.2,7.9
+BTPL003,Rohan Verma,India,25,bowler,Right-hand bat,Right-arm fast-medium,Set 1,1500000,Delhi Royals,,64,140,86,105.4,7.4
+BTPL004,Devon Brooks,England,26,wicketkeeper,Left-hand bat,,Marquee,1500000,London Knights,,71,2120,0,144.8,
+BTPL005,Karthik Nair,India,24,all-rounder,Left-hand bat,Slow left-arm orthodox,Set 1,1000000,Chennai Kings,,58,1120,52,135.2,6.9
+BTPL006,Tariq Rashid,Afghanistan,23,bowler,Right-hand bat,Right-arm legbreak,Set 1,1500000,Kabul Spinners,,67,310,94,129.0,6.5
+BTPL007,Vikram Rathore,India,28,batter,Right-hand bat,,Set 2,750000,Jaipur Tigers,,49,1460,0,137.5,
+BTPL008,Marco Van Der Berg,South Africa,30,bowler,Right-hand bat,Left-arm fast,Set 2,1000000,Cape Town Titans,,76,220,101,118.4,7.7
+BTPL009,Siddharth Menon,India,22,wicketkeeper,Right-hand bat,,Uncapped,500000,Kerala Blasters,,31,790,0,133.1,
+BTPL010,Noah Williamson,New Zealand,29,batter,Right-hand bat,Right-arm offbreak,Set 2,1250000,Auckland Aces,,84,2640,12,132.4,7.8
+BTPL011,Arjun Deshmukh,India,21,bowler,Left-hand bat,Left-arm fast-medium,Uncapped,500000,Pune Warriors,,24,65,33,96.0,7.6
+BTPL012,Kieron Thomas,West Indies,27,all-rounder,Right-hand bat,Right-arm medium,Set 1,1250000,Barbados Royals,,73,1650,61,156.9,8.3
