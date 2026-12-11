@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   CheckCircle2,
   Clock,
+  Dices,
   Gavel,
   Pause,
   Play,
@@ -18,8 +19,10 @@ import {
   confirmSold,
   confirmUnsold,
   nominatePlayer,
+  nominateRandomPlayer,
   pauseAuction,
   placeBid,
+  resolveExpiredRound,
   resumeAuction,
   startBidding,
   undoLastAction,
@@ -51,10 +54,12 @@ export function LiveAuctionPage() {
   const { auction, state, teams, auctionPlayers, squads, recentBids, recentEvents } = snapshot
 
   const [nominationModalOpen, setNominationModalOpen] = useState(false)
+  const [autoRoundFlow, setAutoRoundFlow] = useState(true)
   const [searchQuery, setSearchQuery] = useState('')
   const [roleFilter, setRoleFilter] = useState('all')
   const [statusFilter, setStatusFilter] = useState('available')
   const [busyAction, setBusyAction] = useState<string | null>(null)
+  const expiredVersionRef = useRef<number>(0)
 
   // Animation overlay state tracked by state_version transitions
   const [showReveal, setShowReveal] = useState(false)
@@ -110,9 +115,61 @@ export function LiveAuctionPage() {
     prevSecRef.current = remainingSeconds
   }, [remainingSeconds, state.bidding_status])
 
-  const hideReveal = useCallback(() => setShowReveal(false), [])
-  const hideSold = useCallback(() => setShowSold(false), [])
-  const hideUnsold = useCallback(() => setShowUnsold(false), [])
+  // Automatically settle SOLD/UNSOLD on server when countdown reaches 0
+  useEffect(() => {
+    if (auction.status !== 'live' || state.bidding_status !== 'bidding' || !state.bid_ends_at) {
+      return
+    }
+    const serverNow = Date.now() + snapshot.serverTimeOffsetMs
+    const endMs = new Date(state.bid_ends_at).getTime()
+    const delayMs = Math.max(0, endMs - serverNow + 300)
+
+    const timer = window.setTimeout(async () => {
+      if (expiredVersionRef.current === state.state_version) return
+      expiredVersionRef.current = state.state_version
+      try {
+        const res = await resolveExpiredRound(auction.id)
+        if (res.resolved) {
+          await resync()
+        }
+      } catch {
+        // Another connected client or admin may have settled this round concurrently
+      }
+    }, delayMs)
+
+    return () => window.clearTimeout(timer)
+  }, [
+    auction.id,
+    auction.status,
+    state.bidding_status,
+    state.bid_ends_at,
+    state.state_version,
+    snapshot.serverTimeOffsetMs,
+    resync,
+  ])
+
+  const hideReveal = useCallback(() => {
+    setShowReveal(false)
+    if (isAdmin && autoRoundFlow && auction.status === 'live' && state.bidding_status === 'nominated') {
+      void startBidding(auction.id).then(() => resync()).catch(() => {})
+    }
+  }, [isAdmin, autoRoundFlow, auction.id, auction.status, state.bidding_status, resync])
+
+  const hideSold = useCallback(() => {
+    setShowSold(false)
+    const hasAvailable = auctionPlayers.some((ap) => ap.auction_status === 'available')
+    if (isAdmin && autoRoundFlow && auction.status === 'live' && hasAvailable) {
+      void nominateRandomPlayer(auction.id).then(() => resync()).catch(() => {})
+    }
+  }, [isAdmin, autoRoundFlow, auction.id, auction.status, auctionPlayers, resync])
+
+  const hideUnsold = useCallback(() => {
+    setShowUnsold(false)
+    const hasAvailable = auctionPlayers.some((ap) => ap.auction_status === 'available')
+    if (isAdmin && autoRoundFlow && auction.status === 'live' && hasAvailable) {
+      void nominateRandomPlayer(auction.id).then(() => resync()).catch(() => {})
+    }
+  }, [isAdmin, autoRoundFlow, auction.id, auction.status, auctionPlayers, resync])
 
   const bidOptions = useMemo(
     () => getNextBidOptions(auction, state, currentAp),
@@ -209,6 +266,22 @@ export function LiveAuctionPage() {
               <div className="flex flex-wrap items-center gap-2">
                 <Button
                   size="sm"
+                  loading={busyAction === 'random-nom'}
+                  onClick={() =>
+                    void runAdminAction('random-nom', () => nominateRandomPlayer(auction.id), 'Random player drawn')
+                  }
+                  disabled={
+                    auction.status !== 'live' ||
+                    ['nominated', 'bidding', 'paused'].includes(state.bidding_status)
+                  }
+                >
+                  <Dices className="h-4 w-4" />
+                  Draw Random Player
+                </Button>
+
+                <Button
+                  size="sm"
+                  variant="secondary"
                   onClick={() => setNominationModalOpen(true)}
                   disabled={
                     auction.status !== 'live' ||
@@ -216,8 +289,18 @@ export function LiveAuctionPage() {
                   }
                 >
                   <UserPlus className="h-4 w-4" />
-                  Nominate Player
+                  Pick Manually
                 </Button>
+
+                <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-stadium-border bg-stadium-deep px-3 py-1.5 text-xs font-semibold text-slate-200">
+                  <input
+                    type="checkbox"
+                    checked={autoRoundFlow}
+                    onChange={(e) => setAutoRoundFlow(e.target.checked)}
+                    className="h-3.5 w-3.5 accent-amber-400"
+                  />
+                  <span>Auto Random Flow</span>
+                </label>
 
                 {state.bidding_status === 'nominated' && (
                   <Button
@@ -411,11 +494,11 @@ export function LiveAuctionPage() {
             ) : (
               <div className="flex flex-1 flex-col items-center justify-center py-12 text-center">
                 <Sparkles className="h-10 w-10 text-gold-400/70" />
-                <h3 className="mt-3 font-display text-xl font-bold text-white">Awaiting Manual Nomination</h3>
+                <h3 className="mt-3 font-display text-xl font-bold text-white">Ready for Random Player Draw</h3>
                 <p className="mt-1 max-w-xs text-xs text-slate-400">
                   {isAdmin
-                    ? 'Select the next player from the catalogue using "Nominate Player".'
-                    : 'The administrator will manually reveal the next player shortly.'}
+                    ? 'Click "Draw Random Player" above to randomly reveal the next player.'
+                    : 'The next random player will appear on your screen momentarily.'}
                 </p>
               </div>
             )}

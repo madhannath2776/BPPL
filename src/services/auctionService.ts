@@ -345,6 +345,26 @@ export async function nominatePlayer(auctionId: string, auctionPlayerId: string)
   return data as AuctionState
 }
 
+export async function nominateRandomPlayer(auctionId: string): Promise<AuctionState> {
+  const supabase = getSupabaseClient()
+  const { data, error } = await supabase.rpc('nominate_random_player', {
+    p_auction_id: auctionId,
+  })
+  if (error) throw error
+  return data as AuctionState
+}
+
+export async function resolveExpiredRound(
+  auctionId: string
+): Promise<{ resolved: boolean; outcome?: 'sold' | 'unsold'; reason?: string }> {
+  const supabase = getSupabaseClient()
+  const { data, error } = await supabase.rpc('resolve_expired_round', {
+    p_auction_id: auctionId,
+  })
+  if (error) throw error
+  return data as { resolved: boolean; outcome?: 'sold' | 'unsold'; reason?: string }
+}
+
 export async function startBidding(auctionId: string): Promise<AuctionState> {
   const supabase = getSupabaseClient()
   const { data, error } = await supabase.rpc('start_bidding', { p_auction_id: auctionId })
