@@ -91,6 +91,9 @@ export function LiveAuctionPage() {
       setShowTransitionVideo(true)
       setShowReveal(false)
     }
+    if (state.bidding_status === 'bidding' && prevStatusRef.current !== 'bidding') {
+      soundEngine.play('stadium')
+    }
     if (state.bidding_status === 'sold' && prevStatusRef.current !== 'sold') {
       setShowSold(true)
     }
@@ -109,10 +112,10 @@ export function LiveAuctionPage() {
     if (
       state.bidding_status === 'bidding' &&
       remainingSeconds > 0 &&
-      remainingSeconds <= 5 &&
+      remainingSeconds <= 10 &&
       remainingSeconds !== prevSecRef.current
     ) {
-      soundEngine.play('countdownTick')
+      soundEngine.play(remainingSeconds <= 3 ? 'countdownFinal' : 'countdownTick')
     }
     prevSecRef.current = remainingSeconds
   }, [remainingSeconds, state.bidding_status])

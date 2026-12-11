@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion'
+import { soundEngine } from '@/utils/audio'
 
 export function PlayerTransitionVideoOverlay({
   visible,
@@ -16,6 +17,7 @@ export function PlayerTransitionVideoOverlay({
       completedRef.current = false
       return
     }
+    soundEngine.play('playerIntro')
     if (reducedMotion) {
       const t = window.setTimeout(() => {
         if (!completedRef.current) {

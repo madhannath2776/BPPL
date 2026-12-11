@@ -8,6 +8,7 @@ import { Badge } from '@/components/ui/Badge'
 import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/Card'
 import { PlayerVisual } from '@/components/auction/PlayerVisual'
 import { formatCurrency } from '@/utils/currency'
+import { soundEngine } from '@/utils/audio'
 
 export function RetentionRtmPage() {
   const { snapshot, myRole, myTeam, isAdmin, resync } = useAuctionRoom()
@@ -40,9 +41,11 @@ export function RetentionRtmPage() {
     try {
       if (currentlyRetained) {
         await unretainPlayer(auction.id, auctionPlayerId)
+        soundEngine.play('countdownTick')
         notify({ title: `Removed retention for ${playerName}`, variant: 'info' })
       } else {
         await retainPlayer(auction.id, auctionPlayerId)
+        soundEngine.play('retention')
         notify({ title: `${playerName} retained at sold price`, variant: 'success' })
       }
       await resync()
