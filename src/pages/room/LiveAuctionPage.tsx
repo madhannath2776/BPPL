@@ -3,7 +3,6 @@ import {
   CheckCircle2,
   Clock,
   Dices,
-  Gavel,
   Pause,
   Play,
   RotateCcw,
@@ -48,11 +47,11 @@ import { UnsoldResultOverlay } from '@/animations/UnsoldResultOverlay'
 import { PlayerVisual } from '@/components/auction/PlayerVisual'
 
 export function LiveAuctionPage() {
-  const { snapshot, connectionStatus, remainingSeconds, myRole, myTeam, isAdmin, resync } =
+  const { snapshot, remainingSeconds, myRole, myTeam, isAdmin, resync } =
     useAuctionRoom()
   const { notify } = useToast()
 
-  const { auction, state, teams, auctionPlayers, squads, recentBids, recentEvents } = snapshot
+  const { auction, state, teams, auctionPlayers, squads } = snapshot
 
   const [nominationModalOpen, setNominationModalOpen] = useState(false)
   const [autoRoundFlow, setAutoRoundFlow] = useState(true)
@@ -240,8 +239,6 @@ export function LiveAuctionPage() {
     auction.bid_timer_seconds > 0
       ? Math.min(100, Math.round((remainingSeconds / auction.bid_timer_seconds) * 100))
       : 0
-
-  const playerBids = recentBids.filter((b) => b.auction_player_id === state.current_auction_player_id)
 
   const isWinningSoldTeam = Boolean(!isAdmin && myTeam?.id && highestTeam?.id && myTeam.id === highestTeam.id)
 
@@ -594,36 +591,36 @@ export function LiveAuctionPage() {
                     </span>
                   </div>
 
-                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-                    {bidOptions.map((amount) => {
-                      const check = validateClientBidEligibility({
-                        auction,
-                        state,
-                        currentPlayer: currentAp,
-                        team: myTeam,
-                        squads,
-                        bidAmount: amount,
-                        nowMs: Date.now() + snapshot.serverTimeOffsetMs,
-                      })
-                      return (
-                        <Button
-                          key={amount}
-                          variant="pitch"
-                          size="lg"
-                          disabled={!check.allowed || busyAction !== null}
-                          loading={busyAction === `bid-${amount}`}
-                          onClick={() => void handlePlaceBid(amount)}
-                          title={check.reason}
-                          className="flex-col py-2 h-auto"
-                        >
-                          <span className="text-[10px] uppercase tracking-wider opacity-85">Place Bid</span>
-                          <span className="font-display text-base font-bold">
-                            {formatCurrency(amount, auction.currency)}
-                          </span>
-                        </Button>
-                      )
-                    })}
-                  </div>
+                  {(() => {
+                    const nextAmount = bidOptions[0] ?? 0
+                    const check = nextAmount
+                      ? validateClientBidEligibility({
+                          auction,
+                          state,
+                          currentPlayer: currentAp,
+                          team: myTeam,
+                          squads,
+                          bidAmount: nextAmount,
+                          nowMs: Date.now() + snapshot.serverTimeOffsetMs,
+                        })
+                      : { allowed: false, reason: 'Waiting for player nomination' }
+                    return (
+                      <Button
+                        variant="primary"
+                        size="lg"
+                        disabled={!check.allowed || busyAction !== null || !nextAmount}
+                        loading={busyAction === `bid-${nextAmount}`}
+                        onClick={() => void handlePlaceBid(nextAmount)}
+                        title={check.reason}
+                        className="w-full h-auto py-3 flex-col"
+                      >
+                        <span className="text-[11px] font-bold uppercase tracking-widest opacity-90">Place Bid</span>
+                        <span className="font-display text-xl font-bold">
+                          {nextAmount ? formatCurrency(nextAmount, auction.currency) : '—'}
+                        </span>
+                      </Button>
+                    )
+                  })()}
                 </>
               ) : (
                 <div className="rounded-xl border border-stadium-border bg-stadium-deep/70 p-3 text-center text-xs text-slate-400">
@@ -684,58 +681,6 @@ export function LiveAuctionPage() {
                   </div>
                 )
               })}
-            </div>
-          </Card>
-        </div>
-
-        {/* BOTTOM: Bid History & Live Activity */}
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-          <Card className="space-y-3">
-            <div className="flex items-center justify-between">
-              <h3 className="font-display text-sm font-bold uppercase tracking-wider text-gold-300 flex items-center gap-2">
-                <Gavel className="h-4 w-4" />
-                Current Lot Bid History
-              </h3>
-              <span className="text-xs text-slate-400">{playerBids.length} bid(s)</span>
-            </div>
-            <div className="space-y-1.5 max-h-48 overflow-y-auto">
-              {playerBids.length === 0 ? (
-                <p className="text-xs text-slate-400">No bids placed for the active player yet.</p>
-              ) : (
-                playerBids.map((b) => (
-                  <div
-                    key={b.id}
-                    className="flex items-center justify-between rounded-xl bg-stadium-deep/75 px-3 py-2 text-xs"
-                  >
-                    <span className="font-semibold text-white">
-                      #{b.bid_sequence} · {b.team?.team_name ?? 'Team'}
-                    </span>
-                    <span className="font-mono font-bold text-gold-300">
-                      {formatCurrency(b.bid_amount, auction.currency)}
-                    </span>
-                  </div>
-                ))
-              )}
-            </div>
-          </Card>
-
-          <Card className="space-y-3">
-            <div className="flex items-center justify-between">
-              <h3 className="font-display text-sm font-bold uppercase tracking-wider text-pitch-400">
-                Recent Activity Feed
-              </h3>
-              <span className="text-xs text-slate-400 capitalize">Realtime: {connectionStatus}</span>
-            </div>
-            <div className="space-y-1.5 max-h-48 overflow-y-auto">
-              {recentEvents.slice(0, 12).map((ev) => (
-                <div
-                  key={ev.id}
-                  className="flex items-center justify-between rounded-xl bg-stadium-deep/75 px-3 py-2 text-xs"
-                >
-                  <span className="font-medium text-slate-200">{ev.event_type.replace(/_/g, ' ')}</span>
-                  <span className="font-mono text-slate-400">#{ev.sequence_number}</span>
-                </div>
-              ))}
             </div>
           </Card>
         </div>
