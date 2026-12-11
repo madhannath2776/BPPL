@@ -103,6 +103,16 @@ export function PlayerCataloguePage() {
     [auctionPlayers]
   )
 
+  const existingPlayerNames = useMemo(
+    () =>
+      new Set(
+        existingPlayers
+          .map((p) => p.player_name.trim().toLowerCase())
+          .filter(Boolean)
+      ),
+    [existingPlayers]
+  )
+
   const teamOptions = useMemo(() => {
     const set = new Set<string>()
     for (const p of existingPlayers) {
@@ -157,7 +167,11 @@ export function PlayerCataloguePage() {
       const res = await fetch('/data/ipl_players_250.json')
       if (!res.ok) throw new Error('Unable to load IPL 300-player dataset')
       const records = (await res.json()) as BulkPlayerRecord[]
-      const { summary, nonDuplicateRecords } = generatePlayerValidationReport(records, existingExternalIds)
+      const { summary, nonDuplicateRecords } = generatePlayerValidationReport(
+        records,
+        existingExternalIds,
+        existingPlayerNames
+      )
       setIplRecords(nonDuplicateRecords)
       setIplValidation(summary)
     } catch (err) {
@@ -185,7 +199,7 @@ export function PlayerCataloguePage() {
       setIplModalOpen(false)
       notify({
         title: `Imported ${res.importedCount} IPL Players`,
-        description: 'Duplicates skipped and verified metadata preserved.',
+        description: 'Photos and animated avatar fallbacks loaded; duplicates skipped.',
         variant: 'success',
       })
     } catch (err) {
@@ -372,13 +386,13 @@ export function PlayerCataloguePage() {
             <div>
               <CardTitle>IPL Player Catalogue & Bulk Import</CardTitle>
               <CardDescription>
-                Import the verified-photo IPL player dataset, or upload your own CSV.
+                Import all 300 IPL players (verified photos + animated avatars for no-image players), or upload your own CSV.
               </CardDescription>
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <Button size="sm" variant="pitch" onClick={() => void handleOpenIplBulkModal()}>
                 <Database className="h-4 w-4" />
-                Import Verified IPL Players
+                Import All 300 IPL Players
               </Button>
               <Button size="sm" onClick={openNewModal}>
                 <Plus className="h-4 w-4" />
@@ -736,8 +750,8 @@ export function PlayerCataloguePage() {
       <Modal
         open={iplModalOpen}
         onOpenChange={setIplModalOpen}
-        title="Verified IPL Players — Pre-Import Validation Report"
-        description="Players from your IPL catalogue with HTTP-verified freely-licensed photographs."
+        title="Full IPL 300-Player Pool — Pre-Import Validation Report"
+        description="Includes all 300 IPL players: verified licensed photos and animated cricket avatars for players without photos."
       >
         {loadingIplDataset || !iplValidation ? (
           <p className="py-6 text-center text-sm text-slate-300">Validating dataset against existing catalogue...</p>

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
   CheckCircle2,
@@ -118,6 +118,26 @@ export function CreateAuctionWizardPage() {
 
   const existingIds = useMemo(() => new Set<string>(), [])
 
+  useEffect(() => {
+    let active = true
+    const preloadAllPlayers = async () => {
+      try {
+        const res = await fetch('/data/ipl_players_250.json')
+        if (!res.ok) return
+        const records = (await res.json()) as BulkPlayerRecord[]
+        if (active && records.length > 0) {
+          setQueuedVerifiedPlayers(records)
+        }
+      } catch {
+        // Admin can still load manually or upload CSV on Step 4
+      }
+    }
+    void preloadAllPlayers()
+    return () => {
+      active = false
+    }
+  }, [])
+
   const handleAddDraftTeam = () => {
     if (!newTeamName.trim() || !newTeamCode.trim()) return
     if (draftTeams.length >= maxTeams) {
@@ -157,17 +177,17 @@ export function CreateAuctionWizardPage() {
     setLoadingVerifiedPreset(true)
     try {
       const res = await fetch('/data/ipl_players_250.json')
-      if (!res.ok) throw new Error('Unable to load verified IPL player list')
+      if (!res.ok) throw new Error('Unable to load full IPL player list')
       const records = (await res.json()) as BulkPlayerRecord[]
       setQueuedVerifiedPlayers(records)
       notify({
-        title: `Loaded ${records.length} Verified-Photo IPL Players`,
-        description: 'Ready to import when you create the room.',
+        title: `Loaded ${records.length} IPL Players`,
+        description: `${records.filter((r) => Boolean(r.photo_url)).length} with photos + ${records.filter((r) => !r.photo_url).length} with animated avatars ready to import.`,
         variant: 'success',
       })
     } catch (err) {
       notify({
-        title: 'Failed to load verified player list',
+        title: 'Failed to load IPL player list',
         description: err instanceof Error ? err.message : 'Error',
         variant: 'error',
       })
@@ -688,22 +708,34 @@ export function CreateAuctionWizardPage() {
               <div className="space-y-4">
                 <CardHeader className="mb-2">
                   <div>
-                    <CardTitle>Step 4 · Player Catalogue (Verified IPL List or CSV)</CardTitle>
+                    <CardTitle>Step 4 · Player Catalogue (All 300 IPL Players or CSV)</CardTitle>
                     <CardDescription>
-                      Load the verified-photo IPL player list in one click, or upload a custom CSV.
+                      All {queuedVerifiedPlayers.length || 300} IPL players (including no-image players with animated cricket avatars) are ready to load into your auction, or you can upload a custom CSV.
                     </CardDescription>
                   </div>
-                  <Button
-                    type="button"
-                    variant="pitch"
-                    size="sm"
-                    loading={loadingVerifiedPreset}
-                    onClick={() => void handleLoadVerifiedPlayersPreset()}
-                  >
-                    {queuedVerifiedPlayers.length > 0
-                      ? `Loaded ${queuedVerifiedPlayers.length} Verified Players`
-                      : 'Load Verified IPL Players'}
-                  </Button>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button
+                      type="button"
+                      variant="pitch"
+                      size="sm"
+                      loading={loadingVerifiedPreset}
+                      onClick={() => void handleLoadVerifiedPlayersPreset()}
+                    >
+                      {queuedVerifiedPlayers.length > 0
+                        ? `Loaded ${queuedVerifiedPlayers.length} IPL Players`
+                        : 'Load All 300 IPL Players'}
+                    </Button>
+                    {queuedVerifiedPlayers.length > 0 && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => setQueuedVerifiedPlayers([])}
+                      >
+                        Clear
+                      </Button>
+                    )}
+                  </div>
                 </CardHeader>
                 <CsvImportPanel
                   existingExternalIds={existingIds}

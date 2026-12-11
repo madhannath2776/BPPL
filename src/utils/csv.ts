@@ -229,19 +229,28 @@ export function exportPlayersToJson(players: Player[]): string {
 
 export function generatePlayerValidationReport(
   records: BulkPlayerRecord[],
-  existingExternalIds: Set<string> = new Set()
+  existingExternalIds: Set<string> = new Set(),
+  existingPlayerNames: Set<string> = new Set()
 ): { summary: PlayerValidationSummary; nonDuplicateRecords: BulkPlayerRecord[] } {
-  const seen = new Set<string>()
+  const seenIds = new Set<string>()
+  const seenNames = new Set<string>()
   const nonDuplicateRecords: BulkPlayerRecord[] = []
   let duplicateCount = 0
 
   for (const r of records) {
     const key = r.external_player_id.trim().toLowerCase()
-    if (!key || seen.has(key) || existingExternalIds.has(key)) {
+    const nameKey = r.player_name.trim().toLowerCase()
+    if (
+      !key ||
+      seenIds.has(key) ||
+      existingExternalIds.has(key) ||
+      (nameKey && (seenNames.has(nameKey) || existingPlayerNames.has(nameKey)))
+    ) {
       duplicateCount++
       continue
     }
-    seen.add(key)
+    seenIds.add(key)
+    if (nameKey) seenNames.add(nameKey)
     nonDuplicateRecords.push(r)
   }
 
@@ -253,7 +262,7 @@ export function generatePlayerValidationReport(
   return {
     summary: {
       totalPlayers,
-      uniquePlayerIds: seen.size,
+      uniquePlayerIds: seenIds.size,
       duplicateCount,
       withVerifiedPhoto,
       avatarFallbackCount,

@@ -41,8 +41,8 @@ export function LandingPage() {
     },
     {
       step: '02',
-      title: 'Import Verified Player Pool',
-      desc: 'Load 108 verified-photo IPL stars or upload your custom CSV catalogue with instant validation.',
+      title: 'Import All 300 IPL Players',
+      desc: 'Load all 300 IPL stars (194 verified photos + 106 animated cricket avatars for no-image players) or upload your custom CSV catalogue.',
     },
     {
       step: '03',
