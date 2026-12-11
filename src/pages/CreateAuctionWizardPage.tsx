@@ -40,6 +40,8 @@ interface DraftTeam {
   theme_color: string
   initial_purse: number
   squad_limit: number
+  purseOverridden?: boolean
+  limitOverridden?: boolean
   logoFile: File | null
   logoPreview: string | null
   logoUrl?: string | null
@@ -140,6 +142,40 @@ export function CreateAuctionWizardPage() {
     }
   }, [])
 
+  const handleInitialPurseChange = (nextPurse: number) => {
+    setInitialPurse(nextPurse)
+    setNewTeamPurse(nextPurse)
+    setDraftTeams((prev) =>
+      prev.map((t) => (t.purseOverridden ? t : { ...t, initial_purse: nextPurse }))
+    )
+  }
+
+  const handleSquadMaxChange = (nextMax: number) => {
+    setSquadMaximum(nextMax)
+    setNewTeamLimit(nextMax)
+    setDraftTeams((prev) =>
+      prev.map((t) => (t.limitOverridden ? t : { ...t, squad_limit: nextMax }))
+    )
+  }
+
+  const applyGlobalRulesToAllTeams = () => {
+    setNewTeamPurse(initialPurse)
+    setNewTeamLimit(squadMaximum)
+    setDraftTeams((prev) =>
+      prev.map((t) => ({
+        ...t,
+        initial_purse: initialPurse,
+        squad_limit: squadMaximum,
+        purseOverridden: false,
+        limitOverridden: false,
+      }))
+    )
+    notify({
+      title: `Updated all teams to ${formatCurrency(initialPurse, currency)}`,
+      variant: 'success',
+    })
+  }
+
   const handleAddDraftTeam = () => {
     if (!newTeamName.trim() || !newTeamCode.trim()) return
     if (draftTeams.length >= maxTeams) {
@@ -147,6 +183,8 @@ export function CreateAuctionWizardPage() {
       return
     }
     const preview = newTeamLogoFile ? URL.createObjectURL(newTeamLogoFile) : null
+    const resolvedPurse = newTeamPurse || initialPurse
+    const resolvedLimit = newTeamLimit || squadMaximum
     setDraftTeams((prev) => [
       ...prev,
       {
@@ -154,8 +192,10 @@ export function CreateAuctionWizardPage() {
         team_name: newTeamName.trim(),
         team_code: newTeamCode.trim().toUpperCase().slice(0, 6),
         theme_color: newTeamColor,
-        initial_purse: newTeamPurse || initialPurse,
-        squad_limit: newTeamLimit || squadMaximum,
+        initial_purse: resolvedPurse,
+        squad_limit: resolvedLimit,
+        purseOverridden: resolvedPurse !== initialPurse,
+        limitOverridden: resolvedLimit !== squadMaximum,
         logoFile: newTeamLogoFile,
         logoPreview: preview,
       },
@@ -473,14 +513,39 @@ export function CreateAuctionWizardPage() {
                       { value: 'AUD', label: 'AUD (A$)' },
                     ]}
                   />
-                  <Input
-                    label="Initial Purse per Team"
-                    type="number"
-                    min={1000}
-                    value={initialPurse}
-                    onChange={(e) => setInitialPurse(Number(e.target.value))}
-                    hint={formatCurrency(initialPurse, currency)}
-                  />
+                  <div>
+                    <Input
+                      label="Initial Purse per Team"
+                      type="number"
+                      min={1000}
+                      value={initialPurse}
+                      onChange={(e) => handleInitialPurseChange(Number(e.target.value))}
+                      hint={formatCurrency(initialPurse, currency)}
+                    />
+                    {currency === 'INR' && (
+                      <div className="mt-1.5 flex flex-wrap gap-1.5">
+                        {[
+                          { label: '₹10 Cr', val: 100000000 },
+                          { label: '₹50 Cr', val: 500000000 },
+                          { label: '₹100 Cr', val: 1000000000 },
+                          { label: '₹120 Cr', val: 1200000000 },
+                        ].map((preset) => (
+                          <button
+                            key={preset.val}
+                            type="button"
+                            onClick={() => handleInitialPurseChange(preset.val)}
+                            className={`rounded-lg border px-2 py-0.5 text-[11px] font-semibold transition-colors ${
+                              initialPurse === preset.val
+                                ? 'border-gold-400 bg-gold-500/20 text-gold-300'
+                                : 'border-stadium-border bg-stadium-deep text-slate-300 hover:border-gold-400/50'
+                            }`}
+                          >
+                            {preset.label}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
                   <Input
                     label="Minimum Bid Increment"
                     type="number"
@@ -522,7 +587,7 @@ export function CreateAuctionWizardPage() {
                     min={1}
                     max={50}
                     value={squadMaximum}
-                    onChange={(e) => setSquadMaximum(Number(e.target.value))}
+                    onChange={(e) => handleSquadMaxChange(Number(e.target.value))}
                   />
                   <Input
                     label="Max Overseas Players (Blank = Unlimited)"
@@ -605,10 +670,13 @@ export function CreateAuctionWizardPage() {
                   <div>
                     <CardTitle>Step 3 · Team Configuration ({draftTeams.length}/{maxTeams})</CardTitle>
                     <CardDescription>
-                      Configure franchises now. Team owners can be assigned in the multiplayer lobby once participants
-                      join.
+                      All teams default to {formatCurrency(initialPurse, currency)} purse and max {squadMaximum} squad
+                      slots. Team owners will be shuffled in the lobby.
                     </CardDescription>
                   </div>
+                  <Button type="button" variant="secondary" size="sm" onClick={applyGlobalRulesToAllTeams}>
+                    Apply {formatCurrency(initialPurse, currency)} to All
+                  </Button>
                 </CardHeader>
 
                 <div className="grid grid-cols-1 gap-3 rounded-2xl border border-stadium-border bg-stadium-deep/70 p-4 sm:grid-cols-6">

@@ -226,6 +226,57 @@ export async function updateAuctionSettings(auctionId: string, patch: Partial<Au
   return data as Auction
 }
 
+export async function updateFinancialRules(
+  auctionId: string,
+  rules: {
+    auction_name: string
+    description: string
+    visibility: 'public' | 'private'
+    currency: string
+    initial_purse: number
+    minimum_increment: number
+    min_base_price: number
+    max_base_price: number | null
+    squad_minimum: number
+    squad_maximum: number
+    overseas_limit: number | null
+    home_country: string
+    bid_timer_seconds: number
+    timer_extension_seconds: number
+    timer_extension_threshold_seconds: number
+    allow_spectators: boolean
+    allow_multiple_owners_per_team: boolean
+    retention_enabled: boolean
+    max_retained_players: number
+  }
+): Promise<Auction> {
+  const supabase = getSupabaseClient()
+  const { data, error } = await supabase.rpc('update_financial_rules', {
+    p_auction_id: auctionId,
+    p_auction_name: rules.auction_name,
+    p_description: rules.description,
+    p_visibility: rules.visibility,
+    p_currency: rules.currency,
+    p_initial_purse: rules.initial_purse,
+    p_minimum_increment: rules.minimum_increment,
+    p_min_base_price: rules.min_base_price,
+    p_max_base_price: rules.max_base_price,
+    p_squad_minimum: rules.squad_minimum,
+    p_squad_maximum: rules.squad_maximum,
+    p_overseas_limit: rules.overseas_limit,
+    p_home_country: rules.home_country,
+    p_bid_timer_seconds: rules.bid_timer_seconds,
+    p_timer_extension_seconds: rules.timer_extension_seconds,
+    p_timer_extension_threshold_seconds: rules.timer_extension_threshold_seconds,
+    p_allow_spectators: rules.allow_spectators,
+    p_allow_multiple_owners_per_team: rules.allow_multiple_owners_per_team,
+    p_retention_enabled: rules.retention_enabled,
+    p_max_retained_players: rules.max_retained_players,
+  })
+  if (error) throw error
+  return data as Auction
+}
+
 export async function createTeam(input: {
   auction_id: string
   team_name: string
