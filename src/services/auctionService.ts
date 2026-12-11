@@ -254,6 +254,34 @@ export async function createTeam(input: {
   return data as Team
 }
 
+export async function createTeamsBatch(
+  inputs: Array<{
+    auction_id: string
+    team_name: string
+    team_code: string
+    theme_color: string
+    logo_url?: string | null
+    initial_purse: number
+    squad_limit: number
+  }>
+): Promise<Team[]> {
+  if (inputs.length === 0) return []
+  const supabase = getSupabaseClient()
+  const payload = inputs.map((input) => ({
+    auction_id: input.auction_id,
+    team_name: input.team_name.trim(),
+    team_code: input.team_code.trim().toUpperCase(),
+    theme_color: input.theme_color,
+    logo_url: input.logo_url ?? null,
+    initial_purse: input.initial_purse,
+    remaining_purse: input.initial_purse,
+    squad_limit: input.squad_limit,
+  }))
+  const { data, error } = await supabase.from('teams').insert(payload).select('*')
+  if (error) throw error
+  return (data ?? []) as Team[]
+}
+
 export async function updateTeam(teamId: string, patch: Partial<Team>): Promise<Team> {
   const supabase = getSupabaseClient()
   const { data, error } = await supabase.from('teams').update(patch).eq('id', teamId).select('*').single()

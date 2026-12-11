@@ -14,7 +14,7 @@ import {
 import { AppLayout } from '@/layouts/AppLayout'
 import { useAuth } from '@/contexts/AuthContext'
 import { useToast } from '@/contexts/ToastContext'
-import { createAuctionRoom, createTeam } from '@/services/auctionService'
+import { createAuctionRoom, createTeamsBatch } from '@/services/auctionService'
 import {
   importPlayerRecordsIntoAuction,
   importPlayersIntoAuction,
@@ -214,6 +214,16 @@ export function CreateAuctionWizardPage() {
         open_lobby: openLobby,
       })
 
+      const teamInputs: Array<{
+        auction_id: string
+        team_name: string
+        team_code: string
+        theme_color: string
+        logo_url: string | null
+        initial_purse: number
+        squad_limit: number
+      }> = []
+
       for (const dt of draftTeams) {
         let logoUrl: string | null = dt.logoUrl ?? null
         if (dt.logoFile) {
@@ -224,7 +234,7 @@ export function CreateAuctionWizardPage() {
             slug: dt.team_code,
           })
         }
-        await createTeam({
+        teamInputs.push({
           auction_id: auction.id,
           team_name: dt.team_name,
           team_code: dt.team_code,
@@ -233,6 +243,10 @@ export function CreateAuctionWizardPage() {
           initial_purse: dt.initial_purse,
           squad_limit: dt.squad_limit,
         })
+      }
+
+      if (teamInputs.length > 0) {
+        await createTeamsBatch(teamInputs)
       }
 
       if (queuedVerifiedPlayers.length > 0) {
