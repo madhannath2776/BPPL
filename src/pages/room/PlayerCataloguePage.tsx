@@ -372,14 +372,13 @@ export function PlayerCataloguePage() {
             <div>
               <CardTitle>IPL Player Catalogue & Bulk Import</CardTitle>
               <CardDescription>
-                Import our verified 300-player IPL dataset (current, overseas, uncapped & retired legends), or upload
-                your own CSV.
+                Import the verified-photo IPL player dataset, or upload your own CSV.
               </CardDescription>
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <Button size="sm" variant="pitch" onClick={() => void handleOpenIplBulkModal()}>
                 <Database className="h-4 w-4" />
-                Import 300 IPL Players
+                Import Verified IPL Players
               </Button>
               <Button size="sm" onClick={openNewModal}>
                 <Plus className="h-4 w-4" />
@@ -733,12 +732,12 @@ export function PlayerCataloguePage() {
         )}
       </Card>
 
-      {/* Pre-Import Validation Report Modal for 300 IPL Players */}
+      {/* Pre-Import Validation Report Modal */}
       <Modal
         open={iplModalOpen}
         onOpenChange={setIplModalOpen}
-        title="IPL 300-Player Dataset — Pre-Import Validation Report"
-        description="Verified player records from Wikidata & Wikipedia with HTTP-checked Commons photos and animated avatar fallbacks."
+        title="Verified IPL Players — Pre-Import Validation Report"
+        description="Players from your IPL catalogue with HTTP-verified freely-licensed photographs."
       >
         {loadingIplDataset || !iplValidation ? (
           <p className="py-6 text-center text-sm text-slate-300">Validating dataset against existing catalogue...</p>

@@ -15,7 +15,11 @@ import { AppLayout } from '@/layouts/AppLayout'
 import { useAuth } from '@/contexts/AuthContext'
 import { useToast } from '@/contexts/ToastContext'
 import { createAuctionRoom, createTeam } from '@/services/auctionService'
-import { importPlayersIntoAuction } from '@/services/playerService'
+import {
+  importPlayerRecordsIntoAuction,
+  importPlayersIntoAuction,
+  type BulkPlayerRecord,
+} from '@/services/playerService'
 import { backupOriginalCsv, uploadMediaFile } from '@/services/storageService'
 import type { CsvParsedRow } from '@/types/auction'
 import type { Auction } from '@/types/database'
@@ -26,6 +30,7 @@ import { Input, Textarea } from '@/components/ui/Input'
 import { SelectField } from '@/components/ui/Select'
 import { Badge } from '@/components/ui/Badge'
 import { formatCurrency } from '@/utils/currency'
+import { DEFAULT_IPL_TEAMS } from '@/constants/defaultTeams'
 
 interface DraftTeam {
   localId: string
@@ -36,6 +41,7 @@ interface DraftTeam {
   squad_limit: number
   logoFile: File | null
   logoPreview: string | null
+  logoUrl?: string | null
 }
 
 const STEPS = [
@@ -62,7 +68,7 @@ export function CreateAuctionWizardPage() {
   const [description, setDescription] = useState('Official synchronized multiplayer cricket player auction.')
   const [auctionDate, setAuctionDate] = useState('')
   const [hostName, setHostName] = useState(profile?.display_name ?? '')
-  const [maxTeams, setMaxTeams] = useState(8)
+  const [maxTeams, setMaxTeams] = useState(15)
   const [visibility, setVisibility] = useState<'public' | 'private'>('private')
 
   // Step 2
@@ -84,29 +90,20 @@ export function CreateAuctionWizardPage() {
   const [allowSpectators, setAllowSpectators] = useState(true)
   const [allowMultipleOwners, setAllowMultipleOwners] = useState(false)
 
-  // Step 3
-  const [draftTeams, setDraftTeams] = useState<DraftTeam[]>([
-    {
-      localId: 't1',
-      team_name: 'Mumbai Mavericks',
-      team_code: 'MM',
-      theme_color: '#2563EB',
+  // Step 3 — 15 Default IPL Franchises with logos
+  const [draftTeams, setDraftTeams] = useState<DraftTeam[]>(() =>
+    DEFAULT_IPL_TEAMS.map((t, i) => ({
+      localId: `ipl-${i + 1}`,
+      team_name: t.team_name,
+      team_code: t.team_code,
+      theme_color: t.theme_color,
       initial_purse: 100000000,
       squad_limit: 25,
       logoFile: null,
-      logoPreview: null,
-    },
-    {
-      localId: 't2',
-      team_name: 'Chennai Challengers',
-      team_code: 'CC',
-      theme_color: '#F59E0B',
-      initial_purse: 100000000,
-      squad_limit: 25,
-      logoFile: null,
-      logoPreview: null,
-    },
-  ])
+      logoPreview: t.logo_url,
+      logoUrl: t.logo_url,
+    }))
+  )
   const [newTeamName, setNewTeamName] = useState('')
   const [newTeamCode, setNewTeamCode] = useState('')
   const [newTeamColor, setNewTeamColor] = useState('#10B981')
@@ -117,6 +114,8 @@ export function CreateAuctionWizardPage() {
   // Step 4
   const [queuedCsvRows, setQueuedCsvRows] = useState<CsvParsedRow[]>([])
   const [queuedCsvFile, setQueuedCsvFile] = useState<File | null>(null)
+  const [queuedVerifiedPlayers, setQueuedVerifiedPlayers] = useState<BulkPlayerRecord[]>([])
+  const [loadingVerifiedPreset, setLoadingVerifiedPreset] = useState(false)
 
   const existingIds = useMemo(() => new Set<string>(), [])
 
@@ -153,6 +152,29 @@ export function CreateAuctionWizardPage() {
       description: `${rows.filter((r) => r.valid && !r.isDuplicate).length} valid players ready.`,
       variant: 'success',
     })
+  }
+
+  const handleLoadVerifiedPlayersPreset = async () => {
+    setLoadingVerifiedPreset(true)
+    try {
+      const res = await fetch('/data/ipl_players_250.json')
+      if (!res.ok) throw new Error('Unable to load verified IPL player list')
+      const records = (await res.json()) as BulkPlayerRecord[]
+      setQueuedVerifiedPlayers(records)
+      notify({
+        title: `Loaded ${records.length} Verified-Photo IPL Players`,
+        description: 'Ready to import when you create the room.',
+        variant: 'success',
+      })
+    } catch (err) {
+      notify({
+        title: 'Failed to load verified player list',
+        description: err instanceof Error ? err.message : 'Error',
+        variant: 'error',
+      })
+    } finally {
+      setLoadingVerifiedPreset(false)
+    }
   }
 
   const handleCreate = async (openLobby: boolean) => {
@@ -193,7 +215,7 @@ export function CreateAuctionWizardPage() {
       })
 
       for (const dt of draftTeams) {
-        let logoUrl: string | null = null
+        let logoUrl: string | null = dt.logoUrl ?? null
         if (dt.logoFile) {
           logoUrl = await uploadMediaFile({
             bucket: 'team-logos',
@@ -210,6 +232,14 @@ export function CreateAuctionWizardPage() {
           logo_url: logoUrl,
           initial_purse: dt.initial_purse,
           squad_limit: dt.squad_limit,
+        })
+      }
+
+      if (queuedVerifiedPlayers.length > 0) {
+        await importPlayerRecordsIntoAuction({
+          auctionId: auction.id,
+          userId: user.id,
+          records: queuedVerifiedPlayers,
         })
       }
 
@@ -654,11 +684,22 @@ export function CreateAuctionWizardPage() {
               <div className="space-y-4">
                 <CardHeader className="mb-2">
                   <div>
-                    <CardTitle>Step 4 · Player Catalogue (CSV Import)</CardTitle>
+                    <CardTitle>Step 4 · Player Catalogue (Verified IPL List or CSV)</CardTitle>
                     <CardDescription>
-                      Import players via CSV now or add/edit players later in the room catalogue before starting.
+                      Load the verified-photo IPL player list in one click, or upload a custom CSV.
                     </CardDescription>
                   </div>
+                  <Button
+                    type="button"
+                    variant="pitch"
+                    size="sm"
+                    loading={loadingVerifiedPreset}
+                    onClick={() => void handleLoadVerifiedPlayersPreset()}
+                  >
+                    {queuedVerifiedPlayers.length > 0
+                      ? `Loaded ${queuedVerifiedPlayers.length} Verified Players`
+                      : 'Load Verified IPL Players'}
+                  </Button>
                 </CardHeader>
                 <CsvImportPanel
                   existingExternalIds={existingIds}
@@ -687,7 +728,8 @@ export function CreateAuctionWizardPage() {
                     <p>
                       Players Queued:{' '}
                       <span className="text-pitch-400 font-semibold">
-                        {queuedCsvRows.filter((r) => r.valid && !r.isDuplicate).length}
+                        {queuedVerifiedPlayers.length +
+                          queuedCsvRows.filter((r) => r.valid && !r.isDuplicate).length}
                       </span>
                     </p>
                   </div>

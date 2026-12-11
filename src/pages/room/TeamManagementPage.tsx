@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/Button'
 import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/Card'
 import { Input } from '@/components/ui/Input'
 import { formatCurrency } from '@/utils/currency'
+import { DEFAULT_IPL_TEAMS } from '@/constants/defaultTeams'
 
 export function TeamManagementPage() {
   const { snapshot, isAdmin, resync } = useAuctionRoom()
@@ -83,6 +84,38 @@ export function TeamManagementPage() {
     }
   }
 
+  const handleLoadDefaultTeams = async () => {
+    setCreating(true)
+    try {
+      const existingCodes = new Set(teams.map((t) => t.team_code.toUpperCase()))
+      const toCreate = DEFAULT_IPL_TEAMS.filter((t) => !existingCodes.has(t.team_code.toUpperCase()))
+      for (const t of toCreate) {
+        await createTeam({
+          auction_id: auction.id,
+          team_name: t.team_name,
+          team_code: t.team_code,
+          theme_color: t.theme_color,
+          logo_url: t.logo_url,
+          initial_purse: auction.initial_purse,
+          squad_limit: auction.squad_maximum,
+        })
+      }
+      await resync()
+      notify({
+        title: `Loaded ${toCreate.length} Default IPL Team(s)`,
+        variant: 'success',
+      })
+    } catch (err) {
+      notify({
+        title: 'Could not load default teams',
+        description: err instanceof Error ? err.message : 'Error',
+        variant: 'error',
+      })
+    } finally {
+      setCreating(false)
+    }
+  }
+
   return (
     <div className="space-y-6">
       {canEdit && (
@@ -94,7 +127,12 @@ export function TeamManagementPage() {
                 Teams can be added or removed before the auction goes live ({teams.length}/{auction.max_teams}).
               </CardDescription>
             </div>
-            <Users className="h-6 w-6 text-gold-400" />
+            <div className="flex items-center gap-2">
+              <Button type="button" variant="secondary" size="sm" loading={creating} onClick={() => void handleLoadDefaultTeams()}>
+                Load 15 Default IPL Teams
+              </Button>
+              <Users className="h-6 w-6 text-gold-400" />
+            </div>
           </CardHeader>
           <form onSubmit={handleCreate} className="grid grid-cols-1 gap-4 sm:grid-cols-3 lg:grid-cols-6">
             <div className="sm:col-span-2">
