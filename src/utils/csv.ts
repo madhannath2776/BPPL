@@ -1,6 +1,7 @@
 import Papa from 'papaparse'
-import type { CsvMapping, CsvParsedRow } from '@/types/auction'
-import type { Player, PlayerRole } from '@/types/database'
+import type { CsvMapping, CsvParsedRow, PlayerValidationSummary } from '@/types/auction'
+import type { Player, PlayerActiveStatus, PlayerRole, PlayerStats } from '@/types/database'
+import type { BulkPlayerRecord } from '@/services/playerService'
 
 export const DEFAULT_CSV_MAPPING: CsvMapping = {
   external_player_id: 'external_player_id',
@@ -86,6 +87,7 @@ export function validateAndMapCsvRows(
       if (!header) return ''
       return (row[header] ?? '').toString().trim()
     }
+    const getExtra = (key: string) => (row[key] ?? '').toString().trim()
 
     const externalId = getVal('external_player_id')
     const playerName = getVal('player_name')
@@ -112,7 +114,7 @@ export function validateAndMapCsvRows(
     let age: number | null = null
     if (rawAge) {
       const parsedAge = Number(rawAge)
-      if (!Number.isInteger(parsedAge) || parsedAge < 14 || parsedAge > 60) {
+      if (!Number.isInteger(parsedAge) || parsedAge < 14 || parsedAge > 65) {
         errors.push(`Invalid age "${rawAge}"`)
       } else {
         age = parsedAge
@@ -131,7 +133,7 @@ export function validateAndMapCsvRows(
       errors.push(`Duplicate player ID "${externalId}" inside CSV`)
     }
 
-    const stats: Record<string, number> = {}
+    const stats: PlayerStats = {}
     for (const statKey of ['matches', 'runs', 'wickets', 'strike_rate', 'economy'] as const) {
       const rawStat = getVal(statKey)
       if (rawStat !== '') {
@@ -141,6 +143,22 @@ export function validateAndMapCsvRows(
         }
       }
     }
+    for (const extraNumKey of ['batting_avg', 'bowling_avg'] as const) {
+      const rawStat = getExtra(extraNumKey)
+      if (rawStat !== '') {
+        const num = Number(rawStat)
+        if (Number.isFinite(num)) stats[extraNumKey] = num
+      }
+    }
+    if (getExtra('highest_score')) stats.highest_score = getExtra('highest_score')
+    if (getExtra('best_bowling')) stats.best_bowling = getExtra('best_bowling')
+
+    const rawActiveStatus = getExtra('active_status').toLowerCase()
+    const activeStatus: PlayerActiveStatus =
+      rawActiveStatus === 'retired' || rawActiveStatus === 'historical' ? rawActiveStatus : 'active'
+
+    const debutRaw = getExtra('ipl_debut_year')
+    const debutYear = debutRaw && Number.isInteger(Number(debutRaw)) ? Number(debutRaw) : null
 
     return {
       rowIndex: idx + 1,
@@ -152,13 +170,20 @@ export function validateAndMapCsvRows(
         player_name: playerName,
         nationality,
         age,
+        date_of_birth: getExtra('date_of_birth') || null,
         player_role: role ?? 'batter',
         batting_style: getVal('batting_style') || null,
         bowling_style: getVal('bowling_style') || null,
         player_category: getVal('player_category') || null,
         base_price: Number.isFinite(basePrice) ? basePrice : 0,
         previous_team: getVal('previous_team') || null,
+        ipl_debut_year: debutYear,
+        active_status: activeStatus,
+        source_url: getExtra('source_url') || null,
         photo_url: photoUrl,
+        photo_source_url: getExtra('photo_source_url') || null,
+        photo_attribution: getExtra('photo_attribution') || null,
+        stats_scope: getExtra('stats_scope') || null,
         player_statistics: stats,
       },
     }
@@ -169,20 +194,81 @@ export function exportPlayersToCsv(players: Player[]): string {
   const records = players.map((p) => ({
     external_player_id: p.external_player_id,
     player_name: p.player_name,
+    photo_url: p.photo_url ?? '',
     nationality: p.nationality,
     age: p.age ?? '',
+    date_of_birth: p.date_of_birth ?? '',
     player_role: p.player_role,
     batting_style: p.batting_style ?? '',
     bowling_style: p.bowling_style ?? '',
     player_category: p.player_category ?? '',
     base_price: p.base_price,
     previous_team: p.previous_team ?? '',
-    photo_url: p.photo_url ?? '',
+    ipl_debut_year: p.ipl_debut_year ?? '',
+    active_status: p.active_status ?? 'active',
+    source_url: p.source_url ?? '',
+    photo_source_url: p.photo_source_url ?? '',
+    photo_attribution: p.photo_attribution ?? '',
+    stats_scope: p.stats_scope ?? '',
     matches: p.player_statistics?.matches ?? '',
     runs: p.player_statistics?.runs ?? '',
-    wickets: p.player_statistics?.wickets ?? '',
+    batting_avg: p.player_statistics?.batting_avg ?? '',
     strike_rate: p.player_statistics?.strike_rate ?? '',
+    highest_score: p.player_statistics?.highest_score ?? '',
+    wickets: p.player_statistics?.wickets ?? '',
+    bowling_avg: p.player_statistics?.bowling_avg ?? '',
     economy: p.player_statistics?.economy ?? '',
+    best_bowling: p.player_statistics?.best_bowling ?? '',
   }))
   return Papa.unparse(records)
+}
+
+export function exportPlayersToJson(players: Player[]): string {
+  return JSON.stringify(players, null, 2)
+}
+
+export function generatePlayerValidationReport(
+  records: BulkPlayerRecord[],
+  existingExternalIds: Set<string> = new Set()
+): { summary: PlayerValidationSummary; nonDuplicateRecords: BulkPlayerRecord[] } {
+  const seen = new Set<string>()
+  const nonDuplicateRecords: BulkPlayerRecord[] = []
+  let duplicateCount = 0
+
+  for (const r of records) {
+    const key = r.external_player_id.trim().toLowerCase()
+    if (!key || seen.has(key) || existingExternalIds.has(key)) {
+      duplicateCount++
+      continue
+    }
+    seen.add(key)
+    nonDuplicateRecords.push(r)
+  }
+
+  const totalPlayers = records.length
+  const withVerifiedPhoto = records.filter((r) => Boolean(r.photo_url)).length
+  const avatarFallbackCount = totalPlayers - withVerifiedPhoto
+  const activeCount = records.filter((r) => (r.active_status ?? 'active') === 'active').length
+
+  return {
+    summary: {
+      totalPlayers,
+      uniquePlayerIds: seen.size,
+      duplicateCount,
+      withVerifiedPhoto,
+      avatarFallbackCount,
+      photoCoveragePercent: totalPlayers > 0 ? Number(((withVerifiedPhoto / totalPlayers) * 100).toFixed(1)) : 0,
+      activeCount,
+      retiredHistoricalCount: totalPlayers - activeCount,
+      missingFieldCounts: {
+        photo_url: avatarFallbackCount,
+        age: records.filter((r) => r.age === null).length,
+        batting_style: records.filter((r) => !r.batting_style).length,
+        bowling_style: records.filter((r) => !r.bowling_style).length,
+        ipl_debut_year: records.filter((r) => !r.ipl_debut_year).length,
+        statistics: records.filter((r) => !r.stats_scope).length,
+      },
+    },
+    nonDuplicateRecords,
+  }
 }

@@ -3,6 +3,7 @@ import { motion, AnimatePresence, useReducedMotion } from 'framer-motion'
 import type { Player } from '@/types/database'
 import { formatCurrency } from '@/utils/currency'
 import { soundEngine } from '@/utils/audio'
+import { PlayerVisual } from '@/components/auction/PlayerVisual'
 
 export function UnsoldResultOverlay({
   visible,
@@ -48,13 +49,13 @@ export function UnsoldResultOverlay({
               UNSOLD
             </motion.div>
             <div className="mx-auto mt-5 h-24 w-24 overflow-hidden rounded-2xl border border-slate-600 bg-stadium-surface grayscale">
-              {player.photo_url ? (
-                <img src={player.photo_url} alt={player.player_name} className="h-full w-full object-cover" />
-              ) : (
-                <div className="flex h-full w-full items-center justify-center font-display text-2xl font-bold text-slate-300">
-                  {player.player_name.slice(0, 2).toUpperCase()}
-                </div>
-              )}
+              <PlayerVisual
+                photoUrl={player.photo_url}
+                playerName={player.player_name}
+                nationality={player.nationality}
+                role={player.player_role}
+                compact
+              />
             </div>
             <h3 className="mt-4 font-display text-2xl font-bold text-white">{player.player_name}</h3>
             <p className="mt-1 text-sm text-slate-400">

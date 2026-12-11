@@ -5,6 +5,8 @@ import type {
   AuctionPlayer,
   AuctionState,
   Bid,
+  PlayerActiveStatus,
+  PlayerStats,
   Team,
   TeamSquadEntry,
 } from './database'
@@ -69,13 +71,32 @@ export interface CsvParsedRow {
     player_name: string
     nationality: string
     age: number | null
+    date_of_birth?: string | null
     player_role: 'batter' | 'bowler' | 'all-rounder' | 'wicketkeeper'
     batting_style: string | null
     bowling_style: string | null
     player_category: string | null
     base_price: number
     previous_team: string | null
+    ipl_debut_year?: number | null
+    active_status?: PlayerActiveStatus
+    source_url?: string | null
     photo_url: string | null
-    player_statistics: Record<string, number>
+    photo_source_url?: string | null
+    photo_attribution?: string | null
+    stats_scope?: string | null
+    player_statistics: PlayerStats
   }
+}
+
+export interface PlayerValidationSummary {
+  totalPlayers: number
+  uniquePlayerIds: number
+  duplicateCount: number
+  withVerifiedPhoto: number
+  avatarFallbackCount: number
+  photoCoveragePercent: number
+  activeCount: number
+  retiredHistoricalCount: number
+  missingFieldCounts: Record<string, number>
 }

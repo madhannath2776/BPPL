@@ -41,6 +41,7 @@ import { soundEngine } from '@/utils/audio'
 import { PlayerRevealOverlay } from '@/animations/PlayerRevealOverlay'
 import { SoldCelebrationOverlay } from '@/animations/SoldCelebrationOverlay'
 import { UnsoldResultOverlay } from '@/animations/UnsoldResultOverlay'
+import { PlayerVisual } from '@/components/auction/PlayerVisual'
 
 export function LiveAuctionPage() {
   const { snapshot, connectionStatus, remainingSeconds, myRole, myTeam, isAdmin, resync } =
@@ -333,17 +334,12 @@ export function LiveAuctionPage() {
 
                 <div className="flex flex-col items-center text-center sm:flex-row sm:items-start sm:text-left gap-4">
                   <div className="h-32 w-32 shrink-0 overflow-hidden rounded-2xl border-2 border-gold-400/50 bg-stadium-deep">
-                    {currentPlayer.photo_url ? (
-                      <img
-                        src={currentPlayer.photo_url}
-                        alt={currentPlayer.player_name}
-                        className="h-full w-full object-cover"
-                      />
-                    ) : (
-                      <div className="flex h-full w-full items-center justify-center font-display text-3xl font-bold text-gold-300">
-                        {currentPlayer.player_name.slice(0, 2).toUpperCase()}
-                      </div>
-                    )}
+                    <PlayerVisual
+                      photoUrl={currentPlayer.photo_url}
+                      playerName={currentPlayer.player_name}
+                      nationality={currentPlayer.nationality}
+                      role={currentPlayer.player_role}
+                    />
                   </div>
                   <div className="min-w-0">
                     <h2 className="font-display text-2xl font-bold text-white">{currentPlayer.player_name}</h2>
@@ -355,6 +351,11 @@ export function LiveAuctionPage() {
                         {currentPlayer.player_role}
                       </Badge>
                       {currentPlayer.age !== null && <Badge variant="slate">Age {currentPlayer.age}</Badge>}
+                      {currentPlayer.active_status && (
+                        <Badge variant={currentPlayer.active_status === 'active' ? 'sky' : 'crimson'}>
+                          {currentPlayer.active_status.toUpperCase()}
+                        </Badge>
+                      )}
                     </div>
                   </div>
                 </div>
@@ -696,17 +697,13 @@ export function LiveAuctionPage() {
                 >
                   <div className="flex items-center gap-3">
                     <div className="h-12 w-12 shrink-0 overflow-hidden rounded-xl bg-stadium-charcoal">
-                      {ap.player?.photo_url ? (
-                        <img
-                          src={ap.player.photo_url}
-                          alt={ap.player.player_name}
-                          className="h-full w-full object-cover"
-                        />
-                      ) : (
-                        <div className="flex h-full w-full items-center justify-center font-display text-sm font-bold text-gold-300">
-                          {ap.player?.player_name.slice(0, 2).toUpperCase()}
-                        </div>
-                      )}
+                      <PlayerVisual
+                        photoUrl={ap.player?.photo_url}
+                        playerName={ap.player?.player_name ?? 'Player'}
+                        nationality={ap.player?.nationality ?? 'India'}
+                        role={ap.player?.player_role ?? 'batter'}
+                        compact
+                      />
                     </div>
                     <div>
                       <div className="flex flex-wrap items-center gap-2">

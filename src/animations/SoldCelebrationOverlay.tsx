@@ -4,6 +4,7 @@ import confetti from 'canvas-confetti'
 import type { Player, Team } from '@/types/database'
 import { formatCurrency } from '@/utils/currency'
 import { soundEngine } from '@/utils/audio'
+import { PlayerVisual } from '@/components/auction/PlayerVisual'
 
 export function SoldCelebrationOverlay({
   visible,
@@ -64,13 +65,13 @@ export function SoldCelebrationOverlay({
 
             <div className="mt-5 flex items-center justify-center gap-4">
               <div className="h-24 w-24 overflow-hidden rounded-2xl border-2 border-gold-400/60 bg-stadium-charcoal">
-                {player.photo_url ? (
-                  <img src={player.photo_url} alt={player.player_name} className="h-full w-full object-cover" />
-                ) : (
-                  <div className="flex h-full w-full items-center justify-center font-display text-2xl font-bold text-gold-300">
-                    {player.player_name.slice(0, 2).toUpperCase()}
-                  </div>
-                )}
+                <PlayerVisual
+                  photoUrl={player.photo_url}
+                  playerName={player.player_name}
+                  nationality={player.nationality}
+                  role={player.player_role}
+                  compact
+                />
               </div>
               <div className="text-left">
                 <h2 className="font-display text-2xl font-bold text-white">{player.player_name}</h2>

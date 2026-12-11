@@ -3,6 +3,7 @@ export type AuctionVisibility = 'public' | 'private'
 export type MemberRole = 'admin' | 'team_owner' | 'spectator'
 export type MembershipStatus = 'active' | 'removed' | 'pending'
 export type PlayerRole = 'batter' | 'bowler' | 'all-rounder' | 'wicketkeeper'
+export type PlayerActiveStatus = 'active' | 'retired' | 'historical'
 export type AuctionPlayerStatus = 'available' | 'nominated' | 'bidding' | 'sold' | 'unsold' | 'withdrawn'
 export type BiddingStatus = 'idle' | 'nominated' | 'bidding' | 'paused' | 'sold' | 'unsold'
 export type PurchaseType = 'auction' | 'retention' | 'RTM'
@@ -95,16 +96,18 @@ export interface AuctionMember {
 }
 
 export interface PlayerStats {
-  matches?: number
-  runs?: number
-  batting_avg?: number
-  strike_rate?: number
-  wickets?: number
-  economy?: number
-  bowling_avg?: number
-  hundreds?: number
-  fifties?: number
-  catches?: number
+  matches?: number | null
+  runs?: number | null
+  batting_avg?: number | null
+  strike_rate?: number | null
+  wickets?: number | null
+  economy?: number | null
+  bowling_avg?: number | null
+  highest_score?: string | null
+  best_bowling?: string | null
+  hundreds?: number | null
+  fifties?: number | null
+  catches?: number | null
   [key: string]: string | number | boolean | null | undefined
 }
 
@@ -115,12 +118,19 @@ export interface Player {
   photo_url: string | null
   nationality: string
   age: number | null
+  date_of_birth?: string | null
   player_role: PlayerRole
   batting_style: string | null
   bowling_style: string | null
   player_category: string | null
   base_price: number
   previous_team: string | null
+  ipl_debut_year?: number | null
+  active_status?: PlayerActiveStatus
+  source_url?: string | null
+  photo_source_url?: string | null
+  photo_attribution?: string | null
+  stats_scope?: string | null
   player_statistics: PlayerStats
   created_by: string | null
   created_at: string

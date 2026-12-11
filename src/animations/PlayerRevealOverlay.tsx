@@ -4,6 +4,7 @@ import type { Player } from '@/types/database'
 import { formatCurrency } from '@/utils/currency'
 import { getCountryBadge } from '@/utils/auctionRules'
 import { soundEngine } from '@/utils/audio'
+import { PlayerVisual } from '@/components/auction/PlayerVisual'
 
 export function PlayerRevealOverlay({
   visible,
@@ -80,13 +81,12 @@ export function PlayerRevealOverlay({
           >
             <p className="text-xs font-bold uppercase tracking-[0.3em] text-gold-400">Player Nomination Reveal</p>
             <div className="mx-auto mt-4 h-36 w-36 overflow-hidden rounded-2xl border-2 border-gold-400/60 bg-stadium-charcoal">
-              {player.photo_url ? (
-                <img src={player.photo_url} alt={player.player_name} className="h-full w-full object-cover" />
-              ) : (
-                <div className="flex h-full w-full items-center justify-center font-display text-4xl font-bold text-gold-300">
-                  {player.player_name.slice(0, 2).toUpperCase()}
-                </div>
-              )}
+              <PlayerVisual
+                photoUrl={player.photo_url}
+                playerName={player.player_name}
+                nationality={player.nationality}
+                role={player.player_role}
+              />
             </div>
             <h2 className="mt-4 font-display text-3xl font-bold text-white">{player.player_name}</h2>
             <p className="mt-1 text-sm text-slate-300">

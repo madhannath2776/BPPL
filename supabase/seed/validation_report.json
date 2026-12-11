@@ -1,0 +1,59 @@
+{
+  "generated_at": "2026-12-11T10:35:45.382Z",
+  "total_players": 300,
+  "unique_player_ids": 300,
+  "unique_player_names": 300,
+  "duplicate_records": 0,
+  "photo_coverage": {
+    "verified_photos": 194,
+    "avatar_fallback_count": 106,
+    "coverage_percent": 64.7
+  },
+  "active_status_breakdown": {
+    "active": 175,
+    "retired_and_historical": 125
+  },
+  "missing_fields_null_preserved": {
+    "age": 0,
+    "batting_style": 1,
+    "bowling_style": 11,
+    "ipl_debut_year": 9,
+    "statistics": 10,
+    "photo_url": 106
+  },
+  "by_category": {
+    "Marquee": 64,
+    "Platinum": 41,
+    "Gold": 19,
+    "Silver": 23,
+    "Uncapped": 22,
+    "Emerging": 6,
+    "IPL Legend": 70,
+    "Retired": 55
+  },
+  "by_role": {
+    "all-rounder": 83,
+    "bowler": 105,
+    "batter": 81,
+    "wicketkeeper": 31
+  },
+  "by_franchise": {
+    "Gujarat Titans": 24,
+    "Sunrisers Hyderabad": 30,
+    "Royal Challengers Bengaluru": 32,
+    "Punjab Kings": 24,
+    "Delhi Capitals": 19,
+    "Kolkata Knight Riders": 23,
+    "Mumbai Indians": 30,
+    "Rajasthan Royals": 24,
+    "Lucknow Super Giants": 25,
+    "Chennai Super Kings": 27,
+    "Rising Pune Supergiant": 8,
+    "Gujarat Lions": 9,
+    "Deccan Chargers": 5,
+    "Punjab Kings (KXIP)": 7,
+    "Kochi Tuskers Kerala": 1,
+    "Delhi Capitals (Daredevils)": 9,
+    "Pune Warriors India": 3
+  }
+}
