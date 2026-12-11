@@ -4,6 +4,8 @@ import { useAuth } from '@/contexts/AuthContext'
 import { useLiveAuction } from '@/hooks/useLiveAuction'
 import { AuctionRoomLayout } from '@/layouts/AuctionRoomLayout'
 import { ErrorReconnectPage } from '@/pages/ErrorReconnectPage'
+import { BtplLoader } from '@/components/ui/BtplLoader'
+import type { ShuffledTeamAllocation } from '@/services/auctionService'
 import type { ConnectionStatus, LiveAuctionSnapshot, PresenceParticipant } from '@/types/auction'
 import type { AuctionMember, MemberRole, Team } from '@/types/database'
 
@@ -12,6 +14,9 @@ interface RoomContextValue {
   connectionStatus: ConnectionStatus
   presenceUsers: PresenceParticipant[]
   remainingSeconds: number
+  shuffledAllocations: ShuffledTeamAllocation[]
+  shuffledAtVersion: number
+  broadcastTeamShuffle: (allocations: ShuffledTeamAllocation[]) => Promise<void>
   myMember: AuctionMember | null
   myRole: MemberRole | null
   myTeam: Team | null
@@ -30,18 +35,21 @@ export function useAuctionRoom() {
 export function AuctionRoomShell() {
   const { auctionId } = useParams()
   const { user } = useAuth()
-  const { snapshot, loading, error, connectionStatus, presenceUsers, remainingSeconds, resync } =
-    useLiveAuction(auctionId)
+  const {
+    snapshot,
+    loading,
+    error,
+    connectionStatus,
+    presenceUsers,
+    remainingSeconds,
+    shuffledAllocations,
+    shuffledAtVersion,
+    broadcastTeamShuffle,
+    resync,
+  } = useLiveAuction(auctionId)
 
   if (loading && !snapshot) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-stadium-navy text-slate-300">
-        <div className="text-center space-y-3">
-          <div className="mx-auto h-10 w-10 animate-spin rounded-full border-2 border-gold-400 border-t-transparent" />
-          <p className="font-display text-lg text-white">Connecting to BTPL Auction Room...</p>
-        </div>
-      </div>
-    )
+    return <BtplLoader mode="fullscreen" label="Connecting to BPPL Auction Room..." />
   }
 
   if (error || !snapshot) {
@@ -67,6 +75,9 @@ export function AuctionRoomShell() {
         connectionStatus,
         presenceUsers,
         remainingSeconds,
+        shuffledAllocations,
+        shuffledAtVersion,
+        broadcastTeamShuffle,
         myMember,
         myRole,
         myTeam,

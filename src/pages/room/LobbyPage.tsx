@@ -1,24 +1,30 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { motion, AnimatePresence } from 'framer-motion'
 import {
   CheckCircle2,
   Copy,
   Eye,
   Gavel,
+  Lock,
   Play,
   Shield,
+  Shuffle,
+  Sparkles,
   UserMinus,
   Users,
 } from 'lucide-react'
 import { useAuctionRoom } from './AuctionRoomShell'
 import {
-  assignMemberTeam,
+  confirmLockTeamAllocation,
   openAuctionLobby,
   removeAuctionMember,
   setMemberReady,
+  shuffleAssignTeams,
   startAuction,
   updateAuctionSettings,
 } from '@/services/auctionService'
+import { useLoading } from '@/contexts/LoadingContext'
 import { useToast } from '@/contexts/ToastContext'
 import { Button } from '@/components/ui/Button'
 import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/Card'
@@ -26,15 +32,62 @@ import { Badge } from '@/components/ui/Badge'
 import { formatCurrency } from '@/utils/currency'
 
 export function LobbyPage() {
-  const { snapshot, presenceUsers, myMember, isAdmin, resync } = useAuctionRoom()
+  const {
+    snapshot,
+    presenceUsers,
+    myMember,
+    isAdmin,
+    shuffledAllocations,
+    shuffledAtVersion,
+    broadcastTeamShuffle,
+    resync,
+  } = useAuctionRoom()
   const { notify } = useToast()
+  const { runWithLoading } = useLoading()
   const navigate = useNavigate()
   const [busyId, setBusyId] = useState<string | null>(null)
   const [starting, setStarting] = useState(false)
+  const [revealedCount, setRevealedCount] = useState(0)
 
   const { auction, teams, members, auctionPlayers } = snapshot
   const onlineIds = useMemo(() => new Set(presenceUsers.map((p) => p.user_id)), [presenceUsers])
   const inviteLink = `${window.location.origin}/join?code=${encodeURIComponent(auction.room_code)}`
+  const isLocked = Boolean(auction.team_allocation_locked)
+
+  // Step through shuffled teams one by one when a shuffle event occurs
+  useEffect(() => {
+    if (shuffledAllocations.length === 0 || shuffledAtVersion === 0) {
+      setRevealedCount(0)
+      return
+    }
+    setRevealedCount(1)
+    const interval = window.setInterval(() => {
+      setRevealedCount((prev) => {
+        if (prev >= shuffledAllocations.length) {
+          window.clearInterval(interval)
+          return prev
+        }
+        return prev + 1
+      })
+    }, 550)
+    return () => window.clearInterval(interval)
+  }, [shuffledAllocations, shuffledAtVersion])
+
+  // Check 1-to-1 team ownership coverage (each team must have exactly 1 active team_owner)
+  const oneToOneAssignedCount = useMemo(() => {
+    return teams.filter((team) => {
+      const owners = members.filter(
+        (m) => m.team_id === team.id && m.membership_status === 'active' && m.role === 'team_owner'
+      )
+      return owners.length === 1
+    }).length
+  }, [teams, members])
+
+  const allTeamsOneOwnerReady = teams.length > 0 && oneToOneAssignedCount === teams.length
+  const eligibleParticipantsCount = useMemo(
+    () => members.filter((m) => m.membership_status === 'active' && m.role !== 'spectator' && m.role !== 'admin').length,
+    [members]
+  )
 
   const copyValue = async (val: string, label: string) => {
     await navigator.clipboard.writeText(val)
@@ -45,8 +98,10 @@ export function LobbyPage() {
     if (!myMember) return
     setBusyId('ready')
     try {
-      await setMemberReady(auction.id, !myMember.is_ready)
-      await resync()
+      await runWithLoading('Updating ready status...', async () => {
+        await setMemberReady(auction.id, !myMember.is_ready)
+        await resync()
+      })
     } catch (err) {
       notify({
         title: 'Could not update ready state',
@@ -58,15 +113,45 @@ export function LobbyPage() {
     }
   }
 
-  const handleAssignTeam = async (memberId: string, teamId: string) => {
-    setBusyId(memberId)
+  const handleShuffleTeams = async () => {
+    setBusyId('shuffle')
     try {
-      await assignMemberTeam(auction.id, memberId, teamId || null)
-      await resync()
-      notify({ title: 'Team assignment updated', variant: 'success' })
+      await runWithLoading('Shuffling all IPL teams randomly...', async () => {
+        const result = await shuffleAssignTeams(auction.id)
+        await broadcastTeamShuffle(result.allocations)
+        await resync()
+        notify({
+          title: `Shuffled ${result.teams_count} IPL Teams`,
+          description: `Assigned ${result.assigned_count} participant(s) 1-to-1. Revealing teams one by one.`,
+          variant: 'success',
+        })
+      })
     } catch (err) {
       notify({
-        title: 'Assignment failed',
+        title: 'Shuffle failed',
+        description: err instanceof Error ? err.message : 'Unable to shuffle teams',
+        variant: 'error',
+      })
+    } finally {
+      setBusyId(null)
+    }
+  }
+
+  const handleConfirmLockAllocation = async () => {
+    setBusyId('lock')
+    try {
+      await runWithLoading('Confirming & locking team-owner list...', async () => {
+        await confirmLockTeamAllocation(auction.id)
+        await resync()
+      })
+      notify({
+        title: 'Team-Owner List Locked',
+        description: 'All franchises have exactly one assigned owner for this auction.',
+        variant: 'success',
+      })
+    } catch (err) {
+      notify({
+        title: 'Cannot lock allocation',
         description: err instanceof Error ? err.message : 'Error',
         variant: 'error',
       })
@@ -78,8 +163,10 @@ export function LobbyPage() {
   const handleRemoveMember = async (memberId: string) => {
     setBusyId(memberId)
     try {
-      await removeAuctionMember(auction.id, memberId)
-      await resync()
+      await runWithLoading('Removing participant...', async () => {
+        await removeAuctionMember(auction.id, memberId)
+        await resync()
+      })
       notify({ title: 'Participant removed', variant: 'info' })
     } catch (err) {
       notify({
@@ -94,8 +181,10 @@ export function LobbyPage() {
 
   const handleToggleSpectators = async () => {
     try {
-      await updateAuctionSettings(auction.id, { allow_spectators: !auction.allow_spectators })
-      await resync()
+      await runWithLoading('Updating spectator settings...', async () => {
+        await updateAuctionSettings(auction.id, { allow_spectators: !auction.allow_spectators })
+        await resync()
+      })
       notify({
         title: `Spectators ${!auction.allow_spectators ? 'enabled' : 'disabled'}`,
         variant: 'success',
@@ -112,8 +201,10 @@ export function LobbyPage() {
   const handleStartAuction = async () => {
     setStarting(true)
     try {
-      await startAuction(auction.id)
-      await resync()
+      await runWithLoading('Starting live auction...', async () => {
+        await startAuction(auction.id)
+        await resync()
+      })
       notify({ title: 'Auction is LIVE!', variant: 'success' })
       navigate(`/auctions/${auction.id}/live`)
     } catch (err) {
@@ -129,8 +220,10 @@ export function LobbyPage() {
 
   const handleOpenLobby = async () => {
     try {
-      await openAuctionLobby(auction.id)
-      await resync()
+      await runWithLoading('Opening auction lobby...', async () => {
+        await openAuctionLobby(auction.id)
+        await resync()
+      })
       notify({ title: 'Lobby is now open for participants', variant: 'success' })
     } catch (err) {
       notify({
@@ -141,6 +234,9 @@ export function LobbyPage() {
     }
   }
 
+  const visibleRevealedTeams = shuffledAllocations.slice(0, revealedCount)
+  const latestRevealed = visibleRevealedTeams[visibleRevealedTeams.length - 1] ?? null
+
   return (
     <div className="space-y-6">
       {/* Top Room Banner */}
@@ -150,14 +246,19 @@ export function LobbyPage() {
             <div className="flex flex-wrap items-center gap-2">
               <Badge variant="gold">BTPL MULTIPLAYER LOBBY</Badge>
               <Badge variant={auction.status === 'live' ? 'pitch' : 'sky'}>{auction.status.toUpperCase()}</Badge>
+              {isLocked && (
+                <Badge variant="pitch">
+                  <Lock className="h-3 w-3" /> TEAM LIST LOCKED
+                </Badge>
+              )}
               <Badge variant="slate">
                 <Users className="h-3 w-3" /> {members.length} Joined · {onlineIds.size} Online
               </Badge>
             </div>
             <h1 className="mt-2 font-display text-3xl font-bold text-white">{auction.auction_name}</h1>
             <p className="text-sm text-slate-400">
-              {teams.length} Teams · {auctionPlayers.length} Players in Catalogue · Purse{' '}
-              {formatCurrency(auction.initial_purse, auction.currency)}
+              {teams.length} Teams ({oneToOneAssignedCount}/{teams.length} 1-to-1 owners) · {auctionPlayers.length}{' '}
+              Players · Purse {formatCurrency(auction.initial_purse, auction.currency)}
             </p>
           </div>
 
@@ -209,16 +310,152 @@ export function LobbyPage() {
         </div>
       </Card>
 
+      {/* Admin Random Shuffle & Lock Controls */}
+      {isAdmin && ['draft', 'lobby'].includes(auction.status) && (
+        <Card className="border-gold-400/35 bg-stadium-surface/95">
+          <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+            <div>
+              <div className="flex items-center gap-2">
+                <Sparkles className="h-4 w-4 text-gold-400" />
+                <h2 className="font-display text-lg font-bold text-white">Random Team Shuffle & Lock</h2>
+              </div>
+              <p className="mt-1 text-xs text-slate-300">
+                Players cannot choose teams manually. Click <strong>Shuffle Teams</strong> to randomly assign each
+                participant 1-to-1 across all {teams.length} franchises, then confirm to lock the team-owner list.
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2.5">
+              <Button
+                type="button"
+                variant="primary"
+                disabled={isLocked || eligibleParticipantsCount === 0 || busyId !== null}
+                loading={busyId === 'shuffle'}
+                onClick={() => void handleShuffleTeams()}
+              >
+                <Shuffle className="h-4 w-4" />
+                Shuffle Teams
+              </Button>
+
+              {!isLocked ? (
+                <Button
+                  type="button"
+                  variant="pitch"
+                  disabled={!allTeamsOneOwnerReady || busyId !== null}
+                  loading={busyId === 'lock'}
+                  onClick={() => void handleConfirmLockAllocation()}
+                  title={
+                    allTeamsOneOwnerReady
+                      ? 'Confirm & lock 1-to-1 team ownership'
+                      : `Requires all ${teams.length} teams to have 1 owner (${oneToOneAssignedCount}/${teams.length} ready)`
+                  }
+                >
+                  <Lock className="h-4 w-4" />
+                  Confirm &amp; Lock Allocation ({oneToOneAssignedCount}/{teams.length})
+                </Button>
+              ) : (
+                <Badge variant="pitch" className="px-3 py-2 text-xs">
+                  <Lock className="h-3.5 w-3.5" /> Allocation Confirmed &amp; Locked
+                </Badge>
+              )}
+            </div>
+          </div>
+        </Card>
+      )}
+
+      {/* One-by-One Shuffled Team Reveal Showcase */}
+      {shuffledAllocations.length > 0 && (
+        <Card className="border-gold-400/40 bg-gradient-to-b from-stadium-deep to-black/80 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="font-display text-lg font-bold text-gold-300">
+                Random Team Draw Reveal ({revealedCount} / {shuffledAllocations.length})
+              </h2>
+              <p className="text-xs text-slate-400">
+                Shuffled franchises revealed one by one with their assigned owner.
+              </p>
+            </div>
+            {revealedCount < shuffledAllocations.length && (
+              <Button size="sm" variant="secondary" onClick={() => setRevealedCount(shuffledAllocations.length)}>
+                Reveal All
+              </Button>
+            )}
+          </div>
+
+          {latestRevealed && (
+            <AnimatePresence mode="wait">
+              <motion.div
+                key={latestRevealed.team_id}
+                initial={{ opacity: 0, scale: 0.94, y: 8 }}
+                animate={{ opacity: 1, scale: 1, y: 0 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.28 }}
+                className="flex flex-col items-center justify-between gap-4 rounded-2xl border border-gold-400/50 bg-stadium-surface/90 p-4 sm:flex-row"
+              >
+                <div className="flex items-center gap-3.5">
+                  {latestRevealed.logo_url ? (
+                    <img
+                      src={latestRevealed.logo_url}
+                      alt={latestRevealed.team_name}
+                      className="h-14 w-14 rounded-xl object-contain bg-black/50 p-1"
+                    />
+                  ) : (
+                    <div
+                      className="flex h-14 w-14 items-center justify-center rounded-xl font-display text-sm font-bold text-white"
+                      style={{ backgroundColor: latestRevealed.theme_color }}
+                    >
+                      {latestRevealed.team_code}
+                    </div>
+                  )}
+                  <div>
+                    <span className="font-mono text-[11px] uppercase tracking-widest text-gold-400">
+                      Pick #{latestRevealed.order} · {latestRevealed.team_code}
+                    </span>
+                    <h3 className="font-display text-xl font-bold text-white">{latestRevealed.team_name}</h3>
+                  </div>
+                </div>
+                <div className="text-center sm:text-right">
+                  <span className="block text-[11px] uppercase tracking-wider text-slate-400">Assigned Owner</span>
+                  <span className="font-display text-lg font-bold text-pitch-400">
+                    {latestRevealed.owner_name ?? 'Waiting for owner'}
+                  </span>
+                </div>
+              </motion.div>
+            </AnimatePresence>
+          )}
+
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            {visibleRevealedTeams.map((item) => (
+              <div
+                key={item.team_id}
+                className="flex items-center justify-between gap-2 rounded-xl border border-stadium-border bg-stadium-deep/80 px-3 py-2 text-xs"
+              >
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className="font-mono text-[10px] text-gold-400">#{item.order}</span>
+                  {item.logo_url && (
+                    <img src={item.logo_url} alt={item.team_code} className="h-6 w-6 rounded object-contain" />
+                  )}
+                  <span className="truncate font-semibold text-white">{item.team_name}</span>
+                </div>
+                <span className="truncate font-medium text-pitch-300">
+                  {item.owner_name ?? 'Unassigned'}
+                </span>
+              </div>
+            ))}
+          </div>
+        </Card>
+      )}
+
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-        {/* Participants & Team Assignments */}
+        {/* Participants & Random Team Assignments (No manual team picking by players) */}
         <Card className="lg:col-span-2 space-y-4">
           <CardHeader className="mb-1">
             <div>
-              <CardTitle>Participants & Team Assignments</CardTitle>
+              <CardTitle>Participants &amp; Team Owners</CardTitle>
               <CardDescription>
-                {isAdmin
-                  ? 'Assign each participant to a franchise or remove unauthorized joiners.'
-                  : 'Waiting for the administrator to finalize team assignments and start the auction.'}
+                {isLocked
+                  ? 'Team-owner list is confirmed and locked (1 owner per team).'
+                  : 'Teams are randomly assigned by the administrator using Shuffle Teams. Manual player selection is disabled.'}
               </CardDescription>
             </div>
             {isAdmin && (
@@ -257,41 +494,37 @@ export function LobbyPage() {
                         {m.is_ready && <Badge variant="pitch">Ready</Badge>}
                       </div>
                       <p className="text-xs text-slate-400">
-                        {assignedTeam ? `Assigned: ${assignedTeam.team_name}` : 'No team assigned'}
+                        {assignedTeam ? `Assigned: ${assignedTeam.team_name}` : 'Awaiting random team draw'}
                       </p>
                     </div>
                   </div>
 
-                  {isAdmin && (
-                    <div className="flex items-center gap-2">
-                      <select
-                        value={m.team_id ?? ''}
+                  <div className="flex items-center gap-2">
+                    {assignedTeam && (
+                      <Badge variant="gold" className="gap-1.5">
+                        {assignedTeam.logo_url && (
+                          <img
+                            src={assignedTeam.logo_url}
+                            alt={assignedTeam.team_code}
+                            className="h-4 w-4 rounded object-contain"
+                          />
+                        )}
+                        {assignedTeam.team_code}
+                      </Badge>
+                    )}
+                    {isAdmin && m.role !== 'admin' && !isLocked && (
+                      <Button
+                        size="icon"
+                        variant="ghost"
                         disabled={busyId === m.id}
-                        onChange={(e) => void handleAssignTeam(m.id, e.target.value)}
-                        aria-label="Assign team"
-                        className="h-9 rounded-xl border border-stadium-border bg-stadium-surface px-2.5 text-xs text-slate-100"
+                        onClick={() => void handleRemoveMember(m.id)}
+                        aria-label="Remove participant"
+                        className="h-9 w-9 text-crimson-400 hover:bg-crimson-500/15"
                       >
-                        <option value="">— Unassigned —</option>
-                        {teams.map((t) => (
-                          <option key={t.id} value={t.id}>
-                            {t.team_name} ({t.team_code})
-                          </option>
-                        ))}
-                      </select>
-                      {m.role !== 'admin' && (
-                        <Button
-                          size="icon"
-                          variant="ghost"
-                          disabled={busyId === m.id}
-                          onClick={() => void handleRemoveMember(m.id)}
-                          aria-label="Remove participant"
-                          className="h-9 w-9 text-crimson-400 hover:bg-crimson-500/15"
-                        >
-                          <UserMinus className="h-4 w-4" />
-                        </Button>
-                      )}
-                    </div>
-                  )}
+                        <UserMinus className="h-4 w-4" />
+                      </Button>
+                    )}
+                  </div>
                 </div>
               )
             })}
@@ -303,13 +536,13 @@ export function LobbyPage() {
           <CardHeader className="mb-1">
             <div>
               <CardTitle>Franchises ({teams.length})</CardTitle>
-              <CardDescription>Team purses & assigned owners.</CardDescription>
+              <CardDescription>Exactly 1 owner per franchise.</CardDescription>
             </div>
           </CardHeader>
 
           <div className="space-y-2.5">
             {teams.map((t) => {
-              const owner = members.find((m) => m.team_id === t.id)
+              const owner = members.find((m) => m.team_id === t.id && m.membership_status === 'active')
               return (
                 <div
                   key={t.id}
@@ -329,7 +562,7 @@ export function LobbyPage() {
                     <div className="min-w-0">
                       <p className="truncate text-sm font-semibold text-white">{t.team_name}</p>
                       <p className="truncate text-xs text-slate-400">
-                        {owner ? owner.profile?.display_name ?? 'Assigned' : 'Open slot'}
+                        {owner ? owner.profile?.display_name ?? 'Assigned' : 'Pending shuffle'}
                       </p>
                     </div>
                   </div>

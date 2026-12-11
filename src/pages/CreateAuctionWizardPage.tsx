@@ -13,6 +13,7 @@ import {
 } from 'lucide-react'
 import { AppLayout } from '@/layouts/AppLayout'
 import { useAuth } from '@/contexts/AuthContext'
+import { useLoading } from '@/contexts/LoadingContext'
 import { useToast } from '@/contexts/ToastContext'
 import { createAuctionRoom, createTeamsBatch } from '@/services/auctionService'
 import {
@@ -55,6 +56,7 @@ const STEPS = [
 export function CreateAuctionWizardPage() {
   const { user, profile } = useAuth()
   const { notify } = useToast()
+  const { runWithLoading } = useLoading()
   const navigate = useNavigate()
 
   const [step, setStep] = useState(0)
@@ -204,7 +206,8 @@ export function CreateAuctionWizardPage() {
     }
     setSubmitting(true)
     try {
-      const auction = await createAuctionRoom({
+      await runWithLoading('Creating BPPL auction room...', async () => {
+        const auction = await createAuctionRoom({
         auction_name: auctionName.trim(),
         tournament_name: tournamentName.trim(),
         season: season.trim(),
@@ -281,11 +284,12 @@ export function CreateAuctionWizardPage() {
         await importPlayersIntoAuction({ auctionId: auction.id, userId: user.id, rows: queuedCsvRows })
       }
 
-      setCreatedAuction(auction)
-      notify({
-        title: openLobby ? 'Auction Room Created & Lobby Open' : 'Auction Saved as Draft',
-        description: `Room Code: ${auction.room_code}`,
-        variant: 'success',
+        setCreatedAuction(auction)
+        notify({
+          title: openLobby ? 'Auction Room Created & Lobby Open' : 'Auction Saved as Draft',
+          description: `Room Code: ${auction.room_code}`,
+          variant: 'success',
+        })
       })
     } catch (err) {
       notify({

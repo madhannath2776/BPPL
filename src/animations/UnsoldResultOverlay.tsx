@@ -2,7 +2,6 @@ import { useEffect } from 'react'
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion'
 import type { Player } from '@/types/database'
 import { formatCurrency } from '@/utils/currency'
-import { soundEngine } from '@/utils/audio'
 import { PlayerVisual } from '@/components/auction/PlayerVisual'
 
 export function UnsoldResultOverlay({
@@ -20,7 +19,6 @@ export function UnsoldResultOverlay({
 
   useEffect(() => {
     if (!visible || !player) return
-    soundEngine.play('unsold')
     const timer = window.setTimeout(onDone, reducedMotion ? 1200 : 2200)
     return () => window.clearTimeout(timer)
   }, [visible, player, onDone, reducedMotion])

@@ -5,6 +5,7 @@ import { fetchAuditLogs } from '@/services/auctionService'
 import type { AuditLog } from '@/types/database'
 import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/Card'
 import { Badge } from '@/components/ui/Badge'
+import { BtplLoader } from '@/components/ui/BtplLoader'
 
 export function AuditHistoryPage() {
   const { snapshot, isAdmin } = useAuctionRoom()
@@ -40,7 +41,7 @@ export function AuditHistoryPage() {
       </CardHeader>
 
       {loading ? (
-        <p className="text-sm text-slate-400">Loading audit trail...</p>
+        <BtplLoader mode="inline" label="Loading audit trail..." />
       ) : logs.length === 0 ? (
         <p className="text-sm text-slate-400">No audit logs recorded.</p>
       ) : (

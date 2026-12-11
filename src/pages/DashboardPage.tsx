@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/Button'
 import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/Card'
 import { Badge } from '@/components/ui/Badge'
 import { Input } from '@/components/ui/Input'
+import { BtplLoader } from '@/components/ui/BtplLoader'
 import { formatCurrency } from '@/utils/currency'
 
 export function DashboardPage() {
@@ -162,7 +163,7 @@ export function DashboardPage() {
             <h2 className="font-display text-xl font-bold text-white">Hosted by You (Admin)</h2>
           </div>
           {loading ? (
-            <p className="text-sm text-slate-400">Loading your auction rooms...</p>
+            <BtplLoader mode="inline" label="Loading your auction rooms..." />
           ) : myAuctions.length === 0 ? (
             <Card>
               <CardHeader className="mb-0">

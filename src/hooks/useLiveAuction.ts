@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import type { RealtimeChannel } from '@supabase/supabase-js'
 import { getSupabaseClient } from '@/lib/supabase'
-import { fetchAuctionSnapshot } from '@/services/auctionService'
+import { fetchAuctionSnapshot, type ShuffledTeamAllocation } from '@/services/auctionService'
 import type { ConnectionStatus, LiveAuctionSnapshot, PresenceParticipant } from '@/types/auction'
 import type {
   Auction,
@@ -23,10 +24,13 @@ export function useLiveAuction(auctionId: string | undefined) {
   const [connectionStatus, setConnectionStatus] = useState<ConnectionStatus>('reconnecting')
   const [presenceUsers, setPresenceUsers] = useState<PresenceParticipant[]>([])
   const [remainingSeconds, setRemainingSeconds] = useState(0)
+  const [shuffledAllocations, setShuffledAllocations] = useState<ShuffledTeamAllocation[]>([])
+  const [shuffledAtVersion, setShuffledAtVersion] = useState(0)
 
   const stateVersionRef = useRef<number>(0)
   const maxEventSeqRef = useRef<number>(0)
   const hasConnectedOnceRef = useRef<boolean>(false)
+  const channelRef = useRef<RealtimeChannel | null>(null)
 
   const loadSnapshot = useCallback(async () => {
     if (!auctionId) return
@@ -83,8 +87,17 @@ export function useLiveAuction(auctionId: string | undefined) {
         presence: { key: user.id },
       },
     })
+    channelRef.current = channel
 
     channel
+      .on('broadcast', { event: 'teams_shuffled' }, (msg) => {
+        const allocations = (msg.payload as { allocations?: ShuffledTeamAllocation[] })?.allocations
+        if (Array.isArray(allocations)) {
+          setShuffledAllocations(allocations)
+          setShuffledAtVersion(Date.now())
+          void loadSnapshot()
+        }
+      })
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'auctions', filter: `id=eq.${auctionId}` },
@@ -280,9 +293,22 @@ export function useLiveAuction(auctionId: string | undefined) {
     return () => {
       window.removeEventListener('online', handleOnline)
       window.removeEventListener('offline', handleOffline)
+      channelRef.current = null
       void supabase.removeChannel(channel)
     }
   }, [auctionId, user, profile?.display_name, loadSnapshot])
+
+  const broadcastTeamShuffle = useCallback(async (allocations: ShuffledTeamAllocation[]) => {
+    setShuffledAllocations(allocations)
+    setShuffledAtVersion(Date.now())
+    if (channelRef.current) {
+      await channelRef.current.send({
+        type: 'broadcast',
+        event: 'teams_shuffled',
+        payload: { allocations },
+      })
+    }
+  }, [])
 
   return {
     snapshot,
@@ -291,6 +317,9 @@ export function useLiveAuction(auctionId: string | undefined) {
     connectionStatus,
     presenceUsers,
     remainingSeconds,
+    shuffledAllocations,
+    shuffledAtVersion,
+    broadcastTeamShuffle,
     resync: loadSnapshot,
   }
 }

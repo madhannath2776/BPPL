@@ -26,6 +26,7 @@ import {
   startBidding,
   undoLastAction,
 } from '@/services/auctionService'
+import { useLoading } from '@/contexts/LoadingContext'
 import { useToast } from '@/contexts/ToastContext'
 import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
@@ -39,7 +40,6 @@ import {
   getNextBidOptions,
   validateClientBidEligibility,
 } from '@/utils/auctionRules'
-import { soundEngine } from '@/utils/audio'
 import { PlayerRevealOverlay } from '@/animations/PlayerRevealOverlay'
 import { PlayerTransitionVideoOverlay } from '@/animations/PlayerTransitionVideoOverlay'
 import { SoldCelebrationOverlay } from '@/animations/SoldCelebrationOverlay'
@@ -50,6 +50,7 @@ export function LiveAuctionPage() {
   const { snapshot, remainingSeconds, myRole, myTeam, isAdmin, resync } =
     useAuctionRoom()
   const { notify } = useToast()
+  const { runWithLoading } = useLoading()
 
   const { auction, state, teams, auctionPlayers, squads } = snapshot
 
@@ -68,8 +69,6 @@ export function LiveAuctionPage() {
   const [showUnsold, setShowUnsold] = useState(false)
   const prevStatusRef = useRef<string>(state.bidding_status)
   const prevNomPlayerRef = useRef<string | null>(state.current_auction_player_id)
-  const prevHighestBidRef = useRef<number | null>(state.highest_bid)
-  const prevSecRef = useRef<number>(remainingSeconds)
 
   const currentAp = useMemo(
     () => auctionPlayers.find((ap) => ap.id === state.current_auction_player_id) ?? null,
@@ -91,34 +90,15 @@ export function LiveAuctionPage() {
       setShowTransitionVideo(true)
       setShowReveal(false)
     }
-    if (state.bidding_status === 'bidding' && prevStatusRef.current !== 'bidding') {
-      soundEngine.play('stadium')
-    }
     if (state.bidding_status === 'sold' && prevStatusRef.current !== 'sold') {
       setShowSold(true)
     }
     if (state.bidding_status === 'unsold' && prevStatusRef.current !== 'unsold') {
       setShowUnsold(true)
     }
-    if (state.highest_bid && state.highest_bid !== prevHighestBidRef.current) {
-      soundEngine.play('bidAccepted')
-    }
     prevStatusRef.current = state.bidding_status
     prevNomPlayerRef.current = state.current_auction_player_id
-    prevHighestBidRef.current = state.highest_bid
-  }, [state.bidding_status, state.current_auction_player_id, state.highest_bid])
-
-  useEffect(() => {
-    if (
-      state.bidding_status === 'bidding' &&
-      remainingSeconds > 0 &&
-      remainingSeconds <= 10 &&
-      remainingSeconds !== prevSecRef.current
-    ) {
-      soundEngine.play(remainingSeconds <= 3 ? 'countdownFinal' : 'countdownTick')
-    }
-    prevSecRef.current = remainingSeconds
-  }, [remainingSeconds, state.bidding_status])
+  }, [state.bidding_status, state.current_auction_player_id])
 
   // Automatically settle SOLD/UNSOLD on server when countdown reaches 0
   useEffect(() => {
@@ -203,8 +183,10 @@ export function LiveAuctionPage() {
   const runAdminAction = async (key: string, fn: () => Promise<unknown>, successMsg: string) => {
     setBusyAction(key)
     try {
-      await fn()
-      await resync()
+      await runWithLoading('Processing auction action...', async () => {
+        await fn()
+        await resync()
+      })
       notify({ title: successMsg, variant: 'success' })
     } catch (err) {
       notify({

@@ -1,7 +1,10 @@
-import React, { Suspense, lazy } from 'react'
+import React, { Suspense, lazy, useState } from 'react'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { AuthProvider, useAuth } from '@/contexts/AuthContext'
+import { LoadingProvider } from '@/contexts/LoadingContext'
 import { ToastProvider } from '@/contexts/ToastContext'
+import { BtplLoader, GlobalLoadingOverlay } from '@/components/ui/BtplLoader'
+import { WebsiteIntroOverlay } from '@/components/ui/WebsiteIntroOverlay'
 import { LandingPage } from '@/pages/LandingPage'
 import { AuthPage } from '@/pages/AuthPage'
 import { JoinAuctionPage } from '@/pages/JoinAuctionPage'
@@ -60,11 +63,7 @@ const AuditHistoryPage = lazy(() =>
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const { user, loading } = useAuth()
   if (loading) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-stadium-navy text-slate-300">
-        Loading session...
-      </div>
-    )
+    return <BtplLoader mode="fullscreen" label="Verifying BPPL Session..." />
   }
   if (!user) {
     return <Navigate to="/auth" replace />
@@ -73,86 +72,89 @@ function ProtectedRoute({ children }: { children: React.ReactNode }) {
 }
 
 export function App() {
+  const [introComplete, setIntroComplete] = useState(false)
+
   return (
     <BrowserRouter>
-      <ToastProvider>
-        <AuthProvider>
-          <Suspense
-            fallback={
-              <div className="flex min-h-screen items-center justify-center bg-stadium-navy text-slate-300">
-                Loading BTPL...
-              </div>
-            }
-          >
-            <Routes>
-              <Route path="/" element={<LandingPage />} />
-              <Route path="/auth" element={<AuthPage />} />
-              <Route path="/join" element={<JoinAuctionPage />} />
-              <Route path="/error" element={<ErrorReconnectPage />} />
+      <LoadingProvider>
+        <ToastProvider>
+          <AuthProvider>
+            <WebsiteIntroOverlay visible={!introComplete} onComplete={() => setIntroComplete(true)} />
+            <GlobalLoadingOverlay suppressed={!introComplete} />
 
-              <Route
-                path="/dashboard"
-                element={
-                  <ProtectedRoute>
-                    <DashboardPage />
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/auctions/new"
-                element={
-                  <ProtectedRoute>
-                    <CreateAuctionWizardPage />
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/profile"
-                element={
-                  <ProtectedRoute>
-                    <ProfilePage />
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/admin/settings"
-                element={
-                  <ProtectedRoute>
-                    <AdminSettingsPage />
-                  </ProtectedRoute>
-                }
-              />
+            {introComplete && (
+              <Suspense fallback={<BtplLoader mode="fullscreen" label="Loading BPPL Auction..." />}>
+                <Routes>
+                  <Route path="/" element={<LandingPage />} />
+                  <Route path="/auth" element={<AuthPage />} />
+                  <Route path="/join" element={<JoinAuctionPage />} />
+                  <Route path="/error" element={<ErrorReconnectPage />} />
 
-              <Route
-                path="/auctions/:auctionId"
-                element={
-                  <ProtectedRoute>
-                    <AuctionRoomShell />
-                  </ProtectedRoute>
-                }
-              >
-                <Route index element={<Navigate to="lobby" replace />} />
-                <Route path="lobby" element={<LobbyPage />} />
-                <Route path="live" element={<LiveAuctionPage />} />
-                <Route path="settings" element={<AuctionSettingsPage />} />
-                <Route path="teams" element={<TeamManagementPage />} />
-                <Route path="players" element={<PlayerCataloguePage />} />
-                <Route path="team" element={<TeamDashboardPage />} />
-                <Route path="squad" element={<TeamSquadPage />} />
-                <Route path="purse" element={<TeamPursePage />} />
-                <Route path="history" element={<AuctionHistoryPage />} />
-                <Route path="sold" element={<SoldPlayersPage />} />
-                <Route path="unsold" element={<UnsoldPlayersPage />} />
-                <Route path="retention" element={<RetentionRtmPage />} />
-                <Route path="reports" element={<ReportsPage />} />
-                <Route path="audit" element={<AuditHistoryPage />} />
-              </Route>
+                  <Route
+                    path="/dashboard"
+                    element={
+                      <ProtectedRoute>
+                        <DashboardPage />
+                      </ProtectedRoute>
+                    }
+                  />
+                  <Route
+                    path="/auctions/new"
+                    element={
+                      <ProtectedRoute>
+                        <CreateAuctionWizardPage />
+                      </ProtectedRoute>
+                    }
+                  />
+                  <Route
+                    path="/profile"
+                    element={
+                      <ProtectedRoute>
+                        <ProfilePage />
+                      </ProtectedRoute>
+                    }
+                  />
+                  <Route
+                    path="/admin/settings"
+                    element={
+                      <ProtectedRoute>
+                        <AdminSettingsPage />
+                      </ProtectedRoute>
+                    }
+                  />
 
-              <Route path="*" element={<Navigate to="/" replace />} />
-            </Routes>
-          </Suspense>
-        </AuthProvider>
-      </ToastProvider>
+                  <Route
+                    path="/auctions/:auctionId"
+                    element={
+                      <ProtectedRoute>
+                        <AuctionRoomShell />
+                      </ProtectedRoute>
+                    }
+                  >
+                    <Route index element={<Navigate to="lobby" replace />} />
+                    <Route path="lobby" element={<LobbyPage />} />
+                    <Route path="live" element={<LiveAuctionPage />} />
+                    <Route path="settings" element={<AuctionSettingsPage />} />
+                    <Route path="teams" element={<TeamManagementPage />} />
+                    <Route path="players" element={<PlayerCataloguePage />} />
+                    <Route path="team" element={<TeamDashboardPage />} />
+                    <Route path="squad" element={<TeamSquadPage />} />
+                    <Route path="purse" element={<TeamPursePage />} />
+                    <Route path="history" element={<AuctionHistoryPage />} />
+                    <Route path="sold" element={<SoldPlayersPage />} />
+                    <Route path="unsold" element={<UnsoldPlayersPage />} />
+                    <Route path="retention" element={<RetentionRtmPage />} />
+                    <Route path="reports" element={<ReportsPage />} />
+                    <Route path="audit" element={<AuditHistoryPage />} />
+                  </Route>
+
+                  <Route path="*" element={<Navigate to="/" replace />} />
+                </Routes>
+              </Suspense>
+            )}
+          </AuthProvider>
+        </ToastProvider>
+      </LoadingProvider>
     </BrowserRouter>
   )
 }

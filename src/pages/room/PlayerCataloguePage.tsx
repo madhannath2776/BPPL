@@ -15,6 +15,7 @@ import {
 import { useNavigate } from 'react-router-dom'
 import { useAuctionRoom } from './AuctionRoomShell'
 import { useAuth } from '@/contexts/AuthContext'
+import { useLoading } from '@/contexts/LoadingContext'
 import { useToast } from '@/contexts/ToastContext'
 import {
   bulkAssignPlayerCategory,
@@ -28,6 +29,7 @@ import {
 import { nominatePlayer } from '@/services/auctionService'
 import { backupOriginalCsv, uploadMediaFile } from '@/services/storageService'
 import { CsvImportPanel } from '@/components/auction/CsvImportPanel'
+import { BtplLoader } from '@/components/ui/BtplLoader'
 import { PlayerVisual } from '@/components/auction/PlayerVisual'
 import { Button } from '@/components/ui/Button'
 import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/Card'
@@ -49,6 +51,7 @@ export function PlayerCataloguePage() {
   const { snapshot, isAdmin, resync } = useAuctionRoom()
   const { user } = useAuth()
   const { notify } = useToast()
+  const { runWithLoading } = useLoading()
   const navigate = useNavigate()
   const { auction, state, auctionPlayers } = snapshot
 
@@ -190,12 +193,15 @@ export function PlayerCataloguePage() {
     if (!user || iplRecords.length === 0) return
     setImportingIplDataset(true)
     try {
-      const res = await importPlayerRecordsIntoAuction({
-        auctionId: auction.id,
-        userId: user.id,
-        records: iplRecords,
+      const res = await runWithLoading(`Importing ${iplRecords.length} IPL players...`, async () => {
+        const result = await importPlayerRecordsIntoAuction({
+          auctionId: auction.id,
+          userId: user.id,
+          records: iplRecords,
+        })
+        await resync()
+        return result
       })
-      await resync()
       setIplModalOpen(false)
       notify({
         title: `Imported ${res.importedCount} IPL Players`,
@@ -754,7 +760,7 @@ export function PlayerCataloguePage() {
         description="Includes all 300 IPL players: verified licensed photos and animated cricket avatars for players without photos."
       >
         {loadingIplDataset || !iplValidation ? (
-          <p className="py-6 text-center text-sm text-slate-300">Validating dataset against existing catalogue...</p>
+          <BtplLoader mode="inline" label="Loading IPL player information..." />
         ) : (
           <div className="space-y-4">
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">

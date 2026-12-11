@@ -3,7 +3,6 @@ import { motion, AnimatePresence, useReducedMotion } from 'framer-motion'
 import confetti from 'canvas-confetti'
 import type { Player, Team } from '@/types/database'
 import { formatCurrency } from '@/utils/currency'
-import { soundEngine } from '@/utils/audio'
 import { PlayerVisual } from '@/components/auction/PlayerVisual'
 
 function CheerGirlDancer({
@@ -66,11 +65,6 @@ export function SoldCelebrationOverlay({
 
   useEffect(() => {
     if (!visible || !player || !team) return
-    soundEngine.play('sold')
-    const cheerTimer = window.setTimeout(() => soundEngine.play('cheer'), 280)
-    const danceCheerTimer = showCheerDancers
-      ? window.setTimeout(() => soundEngine.play('cheer'), 1250)
-      : null
     if (!reducedMotion) {
       void confetti({
         particleCount: 110,
@@ -81,11 +75,9 @@ export function SoldCelebrationOverlay({
     }
     const timer = window.setTimeout(onDone, reducedMotion ? 1800 : 3800)
     return () => {
-      window.clearTimeout(cheerTimer)
-      if (danceCheerTimer !== null) window.clearTimeout(danceCheerTimer)
       window.clearTimeout(timer)
     }
-  }, [visible, player, team, showCheerDancers, onDone, reducedMotion])
+  }, [visible, player, team, onDone, reducedMotion])
 
   const teamColor = team?.theme_color || '#F59E0B'
 

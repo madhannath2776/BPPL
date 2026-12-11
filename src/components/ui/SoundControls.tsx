@@ -1,41 +1,27 @@
-import { useState } from 'react'
-import { Radio, Volume2, VolumeX } from 'lucide-react'
-import { soundEngine } from '@/utils/audio'
+import { useEffect, useState } from 'react'
+import { Volume2, VolumeX } from 'lucide-react'
+import { introAudio } from '@/utils/audio'
 import { Button } from './Button'
 
 export function SoundControls() {
-  const [muted, setMuted] = useState(soundEngine.isMuted())
-  const [volume, setVolume] = useState(soundEngine.getVolume())
-  const [ambience, setAmbience] = useState(soundEngine.isStadiumAmbienceEnabled())
+  const [muted, setMuted] = useState(introAudio.isMuted())
+  const [volume, setVolume] = useState(introAudio.getVolume())
+
+  useEffect(() => {
+    return introAudio.subscribe(() => {
+      setMuted(introAudio.isMuted())
+      setVolume(introAudio.getVolume())
+    })
+  }, [])
 
   const toggleMute = () => {
-    const next = !muted
-    soundEngine.setMuted(next)
-    setMuted(next)
-    if (!next) {
-      soundEngine.play('bidAccepted')
-    }
+    introAudio.setMuted(!muted)
   }
 
   const handleVolume = (val: number) => {
-    soundEngine.setVolume(val)
-    setVolume(val)
+    introAudio.setVolume(val)
     if (muted && val > 0) {
-      soundEngine.setMuted(false)
-      setMuted(false)
-    }
-  }
-
-  const toggleAmbience = () => {
-    const next = !ambience
-    if (muted && next) {
-      soundEngine.setMuted(false)
-      setMuted(false)
-    }
-    soundEngine.setStadiumAmbience(next)
-    setAmbience(next)
-    if (next) {
-      soundEngine.play('stadium')
+      introAudio.setMuted(false)
     }
   }
 
@@ -44,12 +30,23 @@ export function SoundControls() {
       <Button
         type="button"
         variant="ghost"
-        size="icon"
+        size="sm"
         onClick={toggleMute}
-        aria-label={muted ? 'Unmute stadium sounds' : 'Mute stadium sounds'}
-        className="h-7 w-7 rounded-lg"
+        aria-label={muted ? 'Turn sound ON' : 'Turn sound OFF'}
+        aria-pressed={!muted}
+        className="h-7 gap-1.5 px-2 text-xs font-semibold"
       >
-        {muted ? <VolumeX className="h-4 w-4 text-slate-400" /> : <Volume2 className="h-4 w-4 text-gold-400" />}
+        {muted ? (
+          <>
+            <VolumeX className="h-4 w-4 text-slate-400" />
+            <span className="hidden sm:inline text-slate-300">Sound OFF</span>
+          </>
+        ) : (
+          <>
+            <Volume2 className="h-4 w-4 text-gold-400" />
+            <span className="hidden sm:inline text-gold-300">Sound ON</span>
+          </>
+        )}
       </Button>
       <input
         type="range"
@@ -58,23 +55,9 @@ export function SoundControls() {
         step={0.05}
         value={muted ? 0 : volume}
         onChange={(e) => handleVolume(Number(e.target.value))}
-        aria-label="Sound volume"
-        className="hidden w-20 accent-amber-400 sm:block"
+        aria-label="Intro audio volume"
+        className="hidden w-16 accent-amber-400 sm:block"
       />
-      <button
-        type="button"
-        onClick={toggleAmbience}
-        title={ambience ? 'Turn off continuous stadium crowd' : 'Turn on stadium crowd ambience'}
-        aria-pressed={ambience && !muted}
-        className={`hidden sm:inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-semibold transition-colors ${
-          ambience && !muted
-            ? 'bg-pitch-500/20 text-pitch-300 border border-pitch-400/40'
-            : 'text-slate-400 hover:text-white border border-transparent hover:border-stadium-border'
-        }`}
-      >
-        <Radio className="h-3 w-3" />
-        Stadium
-      </button>
     </div>
   )
 }

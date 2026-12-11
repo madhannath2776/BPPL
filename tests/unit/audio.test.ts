@@ -1,105 +1,80 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { soundEngine, type SoundEffect } from '@/utils/audio'
+import { introAudio, INTRO_HORN_AUDIO_URL } from '@/utils/audio'
 
-describe('SoundEngine stadium audio cues', () => {
-  const createOscillatorMock = vi.fn(() => ({
-    type: 'sine',
-    frequency: { setValueAtTime: vi.fn(), exponentialRampToValueAtTime: vi.fn() },
-    connect: vi.fn(),
-    start: vi.fn(),
-    stop: vi.fn(),
-  }))
-
-  const createGainMock = vi.fn(() => ({
-    gain: {
-      setValueAtTime: vi.fn(),
-      exponentialRampToValueAtTime: vi.fn(),
-      setTargetAtTime: vi.fn(),
-    },
-    connect: vi.fn(),
-    disconnect: vi.fn(),
-  }))
-
-  const createBiquadFilterMock = vi.fn(() => ({
-    type: 'bandpass',
-    frequency: { setValueAtTime: vi.fn(), exponentialRampToValueAtTime: vi.fn() },
-    Q: { setValueAtTime: vi.fn() },
-    connect: vi.fn(),
-  }))
-
-  const createBufferSourceMock = vi.fn(() => ({
-    buffer: null,
-    loop: false,
-    connect: vi.fn(),
-    start: vi.fn(),
-    stop: vi.fn(),
-    disconnect: vi.fn(),
-  }))
-
-  const createBufferMock = vi.fn((_channels: number, length: number) => ({
-    sampleRate: 44100,
-    getChannelData: () => new Float32Array(length),
-  }))
+describe('IntroAudioController (IPL horn theme only)', () => {
+  let playMock: ReturnType<typeof vi.fn>
+  let pauseMock: ReturnType<typeof vi.fn>
+  let audioInstances: Array<{ src: string; currentTime: number; paused: boolean; ended: boolean; muted: boolean; volume: number }>
 
   beforeEach(() => {
-    vi.clearAllMocks()
-    class MockAudioContext {
-      state = 'running'
+    audioInstances = []
+    playMock = vi.fn().mockResolvedValue(undefined)
+    pauseMock = vi.fn()
+
+    class MockAudio {
+      src: string
+      preload = ''
+      loop = false
+      volume = 1
+      muted = false
       currentTime = 0
-      sampleRate = 44100
-      destination = {}
-      resume = vi.fn().mockResolvedValue(undefined)
-      createOscillator = createOscillatorMock
-      createGain = createGainMock
-      createBiquadFilter = createBiquadFilterMock
-      createBufferSource = createBufferSourceMock
-      createBuffer = createBufferMock
+      paused = true
+      ended = false
+      constructor(src: string) {
+        this.src = src
+        audioInstances.push(this)
+      }
+      addEventListener = vi.fn()
+      play = async () => {
+        await playMock()
+        this.paused = false
+      }
+      pause = () => {
+        this.paused = true
+        pauseMock()
+      }
     }
-    vi.stubGlobal('AudioContext', MockAudioContext)
-    soundEngine.setMuted(false)
-    soundEngine.setVolume(0.75)
+
+    vi.stubGlobal('Audio', MockAudio)
+    introAudio.resetForTest()
+    introAudio.setMuted(false)
+    introAudio.setVolume(0.75)
   })
 
   afterEach(() => {
-    soundEngine.setStadiumAmbience(false)
+    introAudio.resetForTest()
     vi.unstubAllGlobals()
   })
 
-  it('plays all auction sound cues cleanly when unmuted', () => {
-    const effects: SoundEffect[] = [
-      'stadium',
-      'playerIntro',
-      'batSwing',
-      'ballImpact',
-      'bidAccepted',
-      'countdownTick',
-      'countdownFinal',
-      'cheer',
-      'sold',
-      'unsold',
-      'retention',
-    ]
+  it('uses only a single Audio instance for the IPL horn theme and never restarts on repeat tryStartIntro', async () => {
+    const ok1 = await introAudio.tryStartIntro()
+    const ok2 = await introAudio.tryStartIntro()
 
-    for (const effect of effects) {
-      soundEngine.play(effect)
-    }
-
-    expect(createOscillatorMock).toHaveBeenCalled()
-    expect(createBiquadFilterMock).toHaveBeenCalled()
-    expect(createBufferSourceMock).toHaveBeenCalled()
+    expect(ok1).toBe(true)
+    expect(ok2).toBe(true)
+    expect(audioInstances).toHaveLength(1)
+    expect(audioInstances[0].src).toBe(INTRO_HORN_AUDIO_URL)
+    expect(playMock).toHaveBeenCalledTimes(1)
   })
 
-  it('does not trigger audio nodes when muted and toggles stadium ambience', () => {
-    soundEngine.setMuted(true)
-    soundEngine.play('sold')
-    expect(createOscillatorMock).not.toHaveBeenCalled()
+  it('detects autoplay block cleanly and starts on user interaction without resetting progress on mute toggle', async () => {
+    playMock.mockRejectedValueOnce(new Error('NotAllowedError'))
 
-    soundEngine.setMuted(false)
-    soundEngine.setStadiumAmbience(true)
-    expect(soundEngine.isStadiumAmbienceEnabled()).toBe(true)
-    expect(createBufferSourceMock).toHaveBeenCalledTimes(1)
+    const ok = await introAudio.tryStartIntro()
+    expect(ok).toBe(false)
+    expect(introAudio.isAutoplayBlocked()).toBe(true)
 
-    soundEngine.setStadiumAmbience(false)
-    expect(soundEngine.isStadiumAmbienceEnabled()).toBe(false)
+    playMock.mockResolvedValue(undefined)
+    await introAudio.playFromUserInteraction()
+    expect(introAudio.isAutoplayBlocked()).toBe(false)
+    expect(playMock).toHaveBeenCalledTimes(2)
+
+    audioInstances[0].currentTime = 4.2
+    introAudio.setMuted(true)
+    expect(introAudio.isMuted()).toBe(true)
+    expect(pauseMock).toHaveBeenCalled()
+
+    introAudio.setMuted(false)
+    expect(audioInstances[0].currentTime).toBe(4.2)
   })
 })

@@ -3,6 +3,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { Eye, KeyRound, Users } from 'lucide-react'
 import { AppLayout } from '@/layouts/AppLayout'
 import { useAuth } from '@/contexts/AuthContext'
+import { useLoading } from '@/contexts/LoadingContext'
 import { useToast } from '@/contexts/ToastContext'
 import { joinAuctionByCode } from '@/services/auctionService'
 import { Button } from '@/components/ui/Button'
@@ -12,6 +13,7 @@ import { Input } from '@/components/ui/Input'
 export function JoinAuctionPage() {
   const { user } = useAuth()
   const { notify } = useToast()
+  const { runWithLoading } = useLoading()
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
 
@@ -29,7 +31,9 @@ export function JoinAuctionPage() {
     setError(null)
     setJoining(true)
     try {
-      const res = await joinAuctionByCode(roomCode.trim(), asSpectator)
+      const res = await runWithLoading('Joining auction room...', () =>
+        joinAuctionByCode(roomCode.trim(), asSpectator)
+      )
       notify({
         title: `Entered room ${res.room_code}`,
         description: `Role: ${res.role.replace('_', ' ')}`,

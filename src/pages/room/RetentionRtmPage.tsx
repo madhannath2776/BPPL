@@ -2,17 +2,18 @@ import { useMemo, useState } from 'react'
 import { CheckCircle2, Lock, ShieldCheck, Sparkles, XCircle } from 'lucide-react'
 import { useAuctionRoom } from './AuctionRoomShell'
 import { retainPlayer, unretainPlayer } from '@/services/auctionService'
+import { useLoading } from '@/contexts/LoadingContext'
 import { useToast } from '@/contexts/ToastContext'
 import { Button } from '@/components/ui/Button'
 import { Badge } from '@/components/ui/Badge'
 import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/Card'
 import { PlayerVisual } from '@/components/auction/PlayerVisual'
 import { formatCurrency } from '@/utils/currency'
-import { soundEngine } from '@/utils/audio'
 
 export function RetentionRtmPage() {
   const { snapshot, myRole, myTeam, isAdmin, resync } = useAuctionRoom()
   const { notify } = useToast()
+  const { runWithLoading } = useLoading()
   const { auction, teams, squads } = snapshot
 
   const [busyPlayerId, setBusyPlayerId] = useState<string | null>(null)
@@ -39,16 +40,16 @@ export function RetentionRtmPage() {
   const handleToggleRetain = async (auctionPlayerId: string, currentlyRetained: boolean, playerName: string) => {
     setBusyPlayerId(auctionPlayerId)
     try {
-      if (currentlyRetained) {
-        await unretainPlayer(auction.id, auctionPlayerId)
-        soundEngine.play('countdownTick')
-        notify({ title: `Removed retention for ${playerName}`, variant: 'info' })
-      } else {
-        await retainPlayer(auction.id, auctionPlayerId)
-        soundEngine.play('retention')
-        notify({ title: `${playerName} retained at sold price`, variant: 'success' })
-      }
-      await resync()
+      await runWithLoading('Updating team retention...', async () => {
+        if (currentlyRetained) {
+          await unretainPlayer(auction.id, auctionPlayerId)
+          notify({ title: `Removed retention for ${playerName}`, variant: 'info' })
+        } else {
+          await retainPlayer(auction.id, auctionPlayerId)
+          notify({ title: `${playerName} retained at sold price`, variant: 'success' })
+        }
+        await resync()
+      })
     } catch (err) {
       notify({
         title: 'Retention update failed',

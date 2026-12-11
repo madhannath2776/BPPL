@@ -314,6 +314,44 @@ export async function assignMemberTeam(auctionId: string, memberId: string, team
   if (error) throw error
 }
 
+export interface ShuffledTeamAllocation {
+  order: number
+  team_id: string
+  team_name: string
+  team_code: string
+  logo_url: string | null
+  theme_color: string
+  member_id: string | null
+  user_id: string | null
+  owner_name: string | null
+}
+
+export async function shuffleAssignTeams(auctionId: string): Promise<{
+  teams_count: number
+  assigned_count: number
+  allocations: ShuffledTeamAllocation[]
+}> {
+  const supabase = getSupabaseClient()
+  const { data, error } = await supabase.rpc('shuffle_assign_teams', {
+    p_auction_id: auctionId,
+  })
+  if (error) throw error
+  return data as {
+    teams_count: number
+    assigned_count: number
+    allocations: ShuffledTeamAllocation[]
+  }
+}
+
+export async function confirmLockTeamAllocation(auctionId: string): Promise<Auction> {
+  const supabase = getSupabaseClient()
+  const { data, error } = await supabase.rpc('confirm_lock_team_allocation', {
+    p_auction_id: auctionId,
+  })
+  if (error) throw error
+  return data as Auction
+}
+
 export async function removeAuctionMember(auctionId: string, memberId: string): Promise<void> {
   const supabase = getSupabaseClient()
   const { error } = await supabase.rpc('remove_auction_member', {

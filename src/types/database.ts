@@ -64,6 +64,7 @@ export interface Auction {
   rtm_enabled: boolean
   allow_spectators: boolean
   allow_multiple_owners_per_team: boolean
+  team_allocation_locked?: boolean
   created_at: string
   started_at: string | null
   completed_at: string | null

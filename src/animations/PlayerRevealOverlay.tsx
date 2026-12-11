@@ -3,7 +3,6 @@ import { motion, AnimatePresence, useReducedMotion } from 'framer-motion'
 import type { Player } from '@/types/database'
 import { formatCurrency } from '@/utils/currency'
 import { getCountryBadge } from '@/utils/auctionRules'
-import { soundEngine } from '@/utils/audio'
 import { PlayerVisual } from '@/components/auction/PlayerVisual'
 
 export function PlayerRevealOverlay({
@@ -21,13 +20,8 @@ export function PlayerRevealOverlay({
 
   useEffect(() => {
     if (!visible || !player) return
-    soundEngine.play('stadium')
-    const batTimer = window.setTimeout(() => soundEngine.play('batSwing'), 450)
-    const impactTimer = window.setTimeout(() => soundEngine.play('ballImpact'), 720)
     const doneTimer = window.setTimeout(onComplete, reducedMotion ? 900 : 2800)
     return () => {
-      window.clearTimeout(batTimer)
-      window.clearTimeout(impactTimer)
       window.clearTimeout(doneTimer)
     }
   }, [visible, player, onComplete, reducedMotion])
