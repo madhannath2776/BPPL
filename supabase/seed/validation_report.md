@@ -1,6 +1,6 @@
 # BTPL IPL Player Dataset — Validation Report
 
-- **Generated**: 2026-12-11T10:35:45.382Z
+- **Generated**: 2026-12-11T11:12:28.148Z
 - **Total Players**: 300
 - **Unique Player IDs**: 300
 - **Duplicate Records**: 0
@@ -11,7 +11,7 @@
 ## Missing / Null Fields Preserved (Zero Fabricated Values)
 - `age`: 0 null
 - `batting_style`: 1 null
-- `bowling_style`: 11 null
+- `bowling_style`: 12 null
 - `ipl_debut_year`: 9 null
 - `statistics`: 10 null
 - `photo_url`: 106 null
