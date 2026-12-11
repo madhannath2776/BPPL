@@ -52,6 +52,12 @@ export function useLiveAuction(auctionId: string | undefined) {
 
   useEffect(() => {
     setLoading(true)
+    setSnapshot(null)
+    setError(null)
+    setPresenceUsers([])
+    setRemainingSeconds(0)
+    setShuffledAllocations([])
+    setShuffledAtVersion(0)
     stateVersionRef.current = 0
     maxEventSeqRef.current = 0
     hasConnectedOnceRef.current = false

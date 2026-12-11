@@ -1,10 +1,11 @@
 import React, { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { ArrowRight, Gavel, Globe, PlusCircle, Shield, Users } from 'lucide-react'
+import { ArrowRight, Gavel, Globe, PlusCircle, RotateCcw, Shield, Trash2, Users } from 'lucide-react'
 import { AppLayout } from '@/layouts/AppLayout'
 import { useAuth } from '@/contexts/AuthContext'
+import { useLoading } from '@/contexts/LoadingContext'
 import { useToast } from '@/contexts/ToastContext'
-import { fetchDashboardAuctions, joinAuctionByCode } from '@/services/auctionService'
+import { deleteAuctionRoom, fetchDashboardAuctions, joinAuctionByCode, resetAuctionRoom } from '@/services/auctionService'
 import type { Auction } from '@/types/database'
 import { Button } from '@/components/ui/Button'
 import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/Card'
@@ -16,6 +17,7 @@ import { formatCurrency } from '@/utils/currency'
 export function DashboardPage() {
   const { user, profile } = useAuth()
   const { notify } = useToast()
+  const { runWithLoading } = useLoading()
   const navigate = useNavigate()
 
   const [myAuctions, setMyAuctions] = useState<Auction[]>([])
@@ -69,6 +71,52 @@ export function DashboardPage() {
     }
   }
 
+  const refreshAuctions = async () => {
+    if (!user) return
+    const res = await fetchDashboardAuctions(user.id)
+    setMyAuctions(res.myAuctions)
+    setJoinedAuctions(res.joinedAuctions)
+    setPublicAuctions(res.publicAuctions)
+  }
+
+  const handleResetAuction = async (a: Auction) => {
+    if (!window.confirm(`Reset "${a.auction_name}" (${a.room_code}) completely? All bids, squads, retention marks, purses, and history for this room will be wiped back to a fresh lobby.`)) {
+      return
+    }
+    try {
+      await runWithLoading('Resetting auction to fresh state...', async () => {
+        await resetAuctionRoom(a.id)
+        await refreshAuctions()
+      })
+      notify({ title: 'Auction reset to fresh lobby', variant: 'success' })
+    } catch (err) {
+      notify({
+        title: 'Reset failed',
+        description: err instanceof Error ? err.message : 'Error',
+        variant: 'error',
+      })
+    }
+  }
+
+  const handleDeleteAuction = async (a: Auction) => {
+    if (!window.confirm(`Delete "${a.auction_name}" (${a.room_code}) permanently? Master players and user accounts will remain intact.`)) {
+      return
+    }
+    try {
+      await runWithLoading('Removing old auction room...', async () => {
+        await deleteAuctionRoom(a.id)
+        await refreshAuctions()
+      })
+      notify({ title: `Deleted auction ${a.room_code}`, variant: 'info' })
+    } catch (err) {
+      notify({
+        title: 'Delete failed',
+        description: err instanceof Error ? err.message : 'Error',
+        variant: 'error',
+      })
+    }
+  }
+
   const renderAuctionCard = (a: Auction, isHost: boolean) => (
     <Card key={a.id} className="flex flex-col justify-between gap-4">
       <div>
@@ -112,11 +160,32 @@ export function DashboardPage() {
           </Button>
         </Link>
         {isHost && (
-          <Link to={`/auctions/${a.id}/players`}>
-            <Button variant="secondary" size="sm">
-              Catalogue
+          <>
+            <Link to={`/auctions/${a.id}/players`}>
+              <Button variant="secondary" size="sm">
+                Catalogue
+              </Button>
+            </Link>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              title="Reset auction history & restore fresh purses/players"
+              onClick={() => void handleResetAuction(a)}
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
             </Button>
-          </Link>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              title="Delete auction room"
+              onClick={() => void handleDeleteAuction(a)}
+              className="text-crimson-400 hover:bg-crimson-500/15"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+            </Button>
+          </>
         )}
       </div>
     </Card>
@@ -150,7 +219,7 @@ export function DashboardPage() {
             <Link to="/auctions/new">
               <Button>
                 <PlusCircle className="h-4 w-4" />
-                Create Auction
+                Start New Auction
               </Button>
             </Link>
           </div>
@@ -172,7 +241,7 @@ export function DashboardPage() {
                   <CardDescription>Launch the 5-step wizard to configure teams, rules, and player CSV.</CardDescription>
                 </div>
                 <Link to="/auctions/new">
-                  <Button size="sm">Start Wizard</Button>
+                  <Button size="sm">Start New Auction</Button>
                 </Link>
               </CardHeader>
             </Card>

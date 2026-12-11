@@ -1,7 +1,9 @@
 import React, { useState } from 'react'
-import { Settings } from 'lucide-react'
+import { useNavigate } from 'react-router-dom'
+import { RotateCcw, Settings, Trash2 } from 'lucide-react'
 import { useAuctionRoom } from './AuctionRoomShell'
-import { cancelAuction, updateAuctionSettings } from '@/services/auctionService'
+import { cancelAuction, deleteAuctionRoom, resetAuctionRoom, updateAuctionSettings } from '@/services/auctionService'
+import { useLoading } from '@/contexts/LoadingContext'
 import { useToast } from '@/contexts/ToastContext'
 import { Button } from '@/components/ui/Button'
 import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/Card'
@@ -11,6 +13,8 @@ import { SelectField } from '@/components/ui/Select'
 export function AuctionSettingsPage() {
   const { snapshot, isAdmin, resync } = useAuctionRoom()
   const { notify } = useToast()
+  const { runWithLoading } = useLoading()
+  const navigate = useNavigate()
   const { auction } = snapshot
 
   const [auctionName, setAuctionName] = useState(auction.auction_name)
@@ -65,6 +69,45 @@ export function AuctionSettingsPage() {
     } catch (err) {
       notify({
         title: 'Failed to cancel auction',
+        description: err instanceof Error ? err.message : 'Error',
+        variant: 'error',
+      })
+    }
+  }
+
+  const handleResetAuction = async () => {
+    if (!window.confirm('Reset this auction completely? All previous bids, squads, retention marks, auction history, and team-owner allocations will be wiped, and all team purses & players restored to fresh state.')) {
+      return
+    }
+    try {
+      await runWithLoading('Resetting auction room completely...', async () => {
+        await resetAuctionRoom(auction.id)
+        await resync()
+      })
+      notify({ title: 'Auction reset to brand new state', variant: 'success' })
+      navigate(`/auctions/${auction.id}/lobby`)
+    } catch (err) {
+      notify({
+        title: 'Failed to reset auction',
+        description: err instanceof Error ? err.message : 'Error',
+        variant: 'error',
+      })
+    }
+  }
+
+  const handleDeleteAuction = async () => {
+    if (!window.confirm('Delete this auction room permanently? Player master catalogue and logins remain safe.')) {
+      return
+    }
+    try {
+      await runWithLoading('Deleting auction room...', async () => {
+        await deleteAuctionRoom(auction.id)
+      })
+      notify({ title: 'Auction room deleted', variant: 'info' })
+      navigate('/dashboard')
+    } catch (err) {
+      notify({
+        title: 'Failed to delete auction',
         description: err instanceof Error ? err.message : 'Error',
         variant: 'error',
       })
@@ -177,13 +220,21 @@ export function AuctionSettingsPage() {
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
-          {auction.status !== 'cancelled' && auction.status !== 'completed' ? (
-            <Button type="button" variant="danger" onClick={() => void handleCancelAuction()}>
-              Cancel Auction
+          <div className="flex flex-wrap items-center gap-2">
+            <Button type="button" variant="outline" onClick={() => void handleResetAuction()}>
+              <RotateCcw className="h-4 w-4" />
+              Reset Auction
             </Button>
-          ) : (
-            <span />
-          )}
+            {auction.status !== 'cancelled' && auction.status !== 'completed' && (
+              <Button type="button" variant="danger" onClick={() => void handleCancelAuction()}>
+                Cancel Auction
+              </Button>
+            )}
+            <Button type="button" variant="ghost" onClick={() => void handleDeleteAuction()} className="text-crimson-400">
+              <Trash2 className="h-4 w-4" />
+              Delete Room
+            </Button>
+          </div>
           <Button type="submit" loading={saving}>
             Save Settings
           </Button>

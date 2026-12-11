@@ -90,7 +90,7 @@ export function LandingPage() {
               <Link to={user ? '/auctions/new' : '/auth'}>
                 <Button size="lg">
                   <Trophy className="h-5 w-5" />
-                  {user ? 'Create Auction Room' : 'Sign In to Host'}
+                  {user ? 'Start New Auction' : 'Sign In to Host'}
                   <ArrowRight className="h-4 w-4" />
                 </Button>
               </Link>

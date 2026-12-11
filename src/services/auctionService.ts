@@ -511,6 +511,19 @@ export async function cancelAuction(auctionId: string): Promise<void> {
   if (error) throw error
 }
 
+export async function resetAuctionRoom(auctionId: string): Promise<Auction> {
+  const supabase = getSupabaseClient()
+  const { data, error } = await supabase.rpc('reset_auction_room', { p_auction_id: auctionId })
+  if (error) throw error
+  return data as Auction
+}
+
+export async function deleteAuctionRoom(auctionId: string): Promise<void> {
+  const supabase = getSupabaseClient()
+  const { error } = await supabase.rpc('delete_auction_room', { p_auction_id: auctionId })
+  if (error) throw error
+}
+
 export async function fetchAuditLogs(auctionId: string): Promise<AuditLog[]> {
   const supabase = getSupabaseClient()
   const { data, error } = await supabase

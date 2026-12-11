@@ -10,6 +10,7 @@ import { introAudio } from '@/utils/audio'
 
 const mockShuffleAssignTeams = vi.fn()
 const mockConfirmLockTeamAllocation = vi.fn()
+const mockResetAuctionRoom = vi.fn()
 const mockBroadcastTeamShuffle = vi.fn().mockResolvedValue(undefined)
 const mockResync = vi.fn().mockResolvedValue(undefined)
 const mockUseAuctionRoom = vi.fn()
@@ -17,6 +18,7 @@ const mockUseAuctionRoom = vi.fn()
 vi.mock('@/services/auctionService', () => ({
   shuffleAssignTeams: (...args: unknown[]) => mockShuffleAssignTeams(...args),
   confirmLockTeamAllocation: (...args: unknown[]) => mockConfirmLockTeamAllocation(...args),
+  resetAuctionRoom: (...args: unknown[]) => mockResetAuctionRoom(...args),
   openAuctionLobby: vi.fn(),
   removeAuctionMember: vi.fn(),
   setMemberReady: vi.fn(),
@@ -238,5 +240,15 @@ describe('Intro Overlay, Single GIF Loader & Lobby Shuffle Flow', () => {
 
     // Displays shuffled teams reveal section
     expect(screen.getByText(/Random Team Draw Reveal/i)).toBeInTheDocument()
+
+    // Admin Reset Auction wipes room history and clears shuffle reveal on confirm
+    vi.spyOn(window, 'confirm').mockReturnValueOnce(true)
+    mockResetAuctionRoom.mockResolvedValueOnce({ id: 'a1', status: 'lobby' })
+    const resetBtn = screen.getByRole('button', { name: /Reset Auction/i })
+    fireEvent.click(resetBtn)
+    await waitFor(() => {
+      expect(mockResetAuctionRoom).toHaveBeenCalledWith('a1')
+      expect(mockBroadcastTeamShuffle).toHaveBeenCalledWith([])
+    })
   })
 })

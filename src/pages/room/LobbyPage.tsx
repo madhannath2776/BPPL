@@ -8,6 +8,7 @@ import {
   Gavel,
   Lock,
   Play,
+  RotateCcw,
   Shield,
   Shuffle,
   Sparkles,
@@ -19,6 +20,7 @@ import {
   confirmLockTeamAllocation,
   openAuctionLobby,
   removeAuctionMember,
+  resetAuctionRoom,
   setMemberReady,
   shuffleAssignTeams,
   startAuction,
@@ -234,6 +236,29 @@ export function LobbyPage() {
     }
   }
 
+  const handleResetAuction = async () => {
+    if (!window.confirm('Reset this auction room completely? Old bids, squads, retention marks, events, and team-owner allocations will be cleared, and all teams & players restored to fresh lobby state.')) {
+      return
+    }
+    setBusyId('reset')
+    try {
+      await runWithLoading('Resetting auction room...', async () => {
+        await resetAuctionRoom(auction.id)
+        await broadcastTeamShuffle([])
+        await resync()
+      })
+      notify({ title: 'Auction reset cleanly to fresh state', variant: 'success' })
+    } catch (err) {
+      notify({
+        title: 'Reset failed',
+        description: err instanceof Error ? err.message : 'Error',
+        variant: 'error',
+      })
+    } finally {
+      setBusyId(null)
+    }
+  }
+
   const visibleRevealedTeams = shuffledAllocations.slice(0, revealedCount)
   const latestRevealed = visibleRevealedTeams[visibleRevealedTeams.length - 1] ?? null
 
@@ -305,6 +330,18 @@ export function LobbyPage() {
                   </Button>
                 </>
               )
+            )}
+            {isAdmin && (
+              <Button
+                variant="outline"
+                size="sm"
+                loading={busyId === 'reset'}
+                onClick={() => void handleResetAuction()}
+                title="Clear all previous bids, squads, events & team allocations back to fresh state"
+              >
+                <RotateCcw className="h-4 w-4" />
+                Reset Auction
+              </Button>
             )}
           </div>
         </div>
