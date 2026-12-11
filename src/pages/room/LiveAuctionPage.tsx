@@ -42,6 +42,7 @@ import {
 } from '@/utils/auctionRules'
 import { soundEngine } from '@/utils/audio'
 import { PlayerRevealOverlay } from '@/animations/PlayerRevealOverlay'
+import { PlayerTransitionVideoOverlay } from '@/animations/PlayerTransitionVideoOverlay'
 import { SoldCelebrationOverlay } from '@/animations/SoldCelebrationOverlay'
 import { UnsoldResultOverlay } from '@/animations/UnsoldResultOverlay'
 import { PlayerVisual } from '@/components/auction/PlayerVisual'
@@ -62,6 +63,7 @@ export function LiveAuctionPage() {
   const expiredVersionRef = useRef<number>(0)
 
   // Animation overlay state tracked by state_version transitions
+  const [showTransitionVideo, setShowTransitionVideo] = useState(false)
   const [showReveal, setShowReveal] = useState(false)
   const [showSold, setShowSold] = useState(false)
   const [showUnsold, setShowUnsold] = useState(false)
@@ -87,7 +89,8 @@ export function LiveAuctionPage() {
       (prevStatusRef.current !== 'nominated' ||
         prevNomPlayerRef.current !== state.current_auction_player_id)
     ) {
-      setShowReveal(true)
+      setShowTransitionVideo(true)
+      setShowReveal(false)
     }
     if (state.bidding_status === 'sold' && prevStatusRef.current !== 'sold') {
       setShowSold(true)
@@ -147,6 +150,11 @@ export function LiveAuctionPage() {
     snapshot.serverTimeOffsetMs,
     resync,
   ])
+
+  const handleTransitionVideoComplete = useCallback(() => {
+    setShowTransitionVideo(false)
+    setShowReveal(true)
+  }, [])
 
   const hideReveal = useCallback(() => {
     setShowReveal(false)
@@ -235,8 +243,14 @@ export function LiveAuctionPage() {
 
   const playerBids = recentBids.filter((b) => b.auction_player_id === state.current_auction_player_id)
 
+  const isWinningSoldTeam = Boolean(!isAdmin && myTeam?.id && highestTeam?.id && myTeam.id === highestTeam.id)
+
   return (
     <>
+      <PlayerTransitionVideoOverlay
+        visible={showTransitionVideo}
+        onComplete={handleTransitionVideoComplete}
+      />
       <PlayerRevealOverlay
         visible={showReveal}
         player={currentPlayer}
@@ -249,6 +263,7 @@ export function LiveAuctionPage() {
         team={highestTeam}
         finalPrice={state.highest_bid}
         currency={auction.currency}
+        showCheerDancers={isWinningSoldTeam}
         onDone={hideSold}
       />
       <UnsoldResultOverlay

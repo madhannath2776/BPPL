@@ -8,11 +8,9 @@ import { PlayerVisual } from '@/components/auction/PlayerVisual'
 
 function CheerGirlDancer({
   side,
-  teamColor,
   reducedMotion,
 }: {
   side: 'left' | 'right'
-  teamColor: string
   reducedMotion: boolean | null
 }) {
   const flip = side === 'right' ? -1 : 1
@@ -22,71 +20,27 @@ function CheerGirlDancer({
         reducedMotion
           ? undefined
           : {
-              y: [0, -10, 0, -8, 0],
+              y: [0, -16, 0, -12, 0],
               rotate: [0, 5 * flip, -4 * flip, 6 * flip, 0],
-              scale: [1, 1.04, 0.98, 1.04, 1],
+              scale: [1, 1.07, 0.98, 1.06, 1],
             }
       }
       transition={{
-        duration: 1.15,
+        duration: 1.05,
         repeat: Infinity,
         ease: 'easeInOut',
         delay: side === 'right' ? 0.18 : 0,
       }}
-      className="flex flex-col items-center select-none"
-      aria-hidden="true"
+      className="flex shrink-0 flex-col items-center select-none"
+      aria-label={`Cheer dancer ${side}`}
     >
-      <svg viewBox="0 0 80 110" className="h-24 w-16 sm:h-28 sm:w-20 drop-shadow-[0_4px_12px_rgba(245,158,11,0.35)]">
-        {/* Hair ponytail */}
-        <path d="M40 14 Q58 8 56 26 Q50 22 44 22 Z" fill="#1E293B" />
-        {/* Head */}
-        <circle cx="40" cy="20" r="9.5" fill="#F3C6A5" />
-        {/* Smile */}
-        <path d="M36 22 Q40 25.5 44 22" fill="none" stroke="#9A3412" strokeWidth="1.2" strokeLinecap="round" />
-        {/* Hair top */}
-        <path d="M30.5 19 C31 9, 49 9, 49.5 19 C45 14, 35 14, 30.5 19 Z" fill="#0F172A" />
-
-        {/* Left Raised Arm + Pompom */}
-        <motion.g
-          animate={reducedMotion ? undefined : { rotate: [-12, 16, -12] }}
-          transition={{ duration: 0.58, repeat: Infinity, ease: 'easeInOut' }}
-          style={{ transformOrigin: '31px 36px' }}
-        >
-          <path d="M31 36 L14 22" stroke="#F3C6A5" strokeWidth="4" strokeLinecap="round" />
-          <g transform="translate(12, 18)">
-            <circle cx="0" cy="0" r="8" fill={teamColor} opacity="0.92" />
-            <circle cx="-3" cy="-2" r="4" fill="#FDE047" opacity="0.9" />
-            <circle cx="3" cy="2" r="3.5" fill="#FFFFFF" opacity="0.7" />
-          </g>
-        </motion.g>
-
-        {/* Right Raised Arm + Pompom */}
-        <motion.g
-          animate={reducedMotion ? undefined : { rotate: [14, -14, 14] }}
-          transition={{ duration: 0.58, repeat: Infinity, ease: 'easeInOut' }}
-          style={{ transformOrigin: '49px 36px' }}
-        >
-          <path d="M49 36 L66 22" stroke="#F3C6A5" strokeWidth="4" strokeLinecap="round" />
-          <g transform="translate(68, 18)">
-            <circle cx="0" cy="0" r="8" fill="#F59E0B" opacity="0.95" />
-            <circle cx="3" cy="-2" r="4" fill={teamColor} opacity="0.9" />
-            <circle cx="-3" cy="2" r="3.5" fill="#FFFFFF" opacity="0.7" />
-          </g>
-        </motion.g>
-
-        {/* Cheer Top */}
-        <path d="M31 33 L49 33 L46 54 L34 54 Z" fill={teamColor} stroke="#FDE68A" strokeWidth="1.2" />
-        {/* Pleated Cheer Skirt */}
-        <path d="M33 54 L47 54 L56 75 L24 75 Z" fill="#F59E0B" stroke={teamColor} strokeWidth="1.4" />
-        <path d="M37 54 L34 75 M40 54 L40 75 M43 54 L46 75" stroke="#FEF3C7" strokeWidth="1" opacity="0.7" />
-
-        {/* Dancing Legs */}
-        <path d="M35 75 L31 99" stroke="#F3C6A5" strokeWidth="4.2" strokeLinecap="round" />
-        <path d="M45 75 L51 97" stroke="#F3C6A5" strokeWidth="4.2" strokeLinecap="round" />
-        {/* Sneakers */}
-        <ellipse cx="30" cy="101" rx="4.5" ry="2.5" fill="#FFFFFF" />
-        <ellipse cx="52" cy="99" rx="4.5" ry="2.5" fill="#FFFFFF" />
-      </svg>
+      <img
+        src="/assets/media/cheer_girl.png"
+        alt="Winning team cheerleader"
+        className={`h-40 w-32 sm:h-52 sm:w-40 object-contain drop-shadow-[0_10px_24px_rgba(245,158,11,0.45)] ${
+          side === 'right' ? '-scale-x-100' : ''
+        }`}
+      />
     </motion.div>
   )
 }
@@ -97,6 +51,7 @@ export function SoldCelebrationOverlay({
   team,
   finalPrice,
   currency,
+  showCheerDancers = false,
   onDone,
 }: {
   visible: boolean
@@ -104,6 +59,7 @@ export function SoldCelebrationOverlay({
   team: Team | null
   finalPrice: number | null
   currency: string
+  showCheerDancers?: boolean
   onDone: () => void
 }) {
   const reducedMotion = useReducedMotion()
@@ -139,7 +95,7 @@ export function SoldCelebrationOverlay({
             animate={{ scale: 1, opacity: 1 }}
             exit={{ scale: 0.9, opacity: 0 }}
             transition={{ type: 'spring', stiffness: 220, damping: 18 }}
-            className="mx-4 w-full max-w-2xl rounded-3xl border-2 border-gold-400 bg-gradient-to-b from-stadium-surface via-stadium-navy to-black p-6 sm:p-8 text-center shadow-gold-glow"
+            className="mx-4 w-full max-w-3xl rounded-3xl border-2 border-gold-400 bg-gradient-to-b from-stadium-surface via-stadium-navy to-black p-6 sm:p-8 text-center shadow-gold-glow"
           >
             <motion.div
               initial={{ scale: 1.8, rotate: -14, opacity: 0 }}
@@ -169,9 +125,9 @@ export function SoldCelebrationOverlay({
               </div>
             </div>
 
-            {/* Cheer Girls Dancing on Both Sides of Winning Team Name */}
-            <div className="mt-6 flex items-center justify-center gap-2 sm:gap-5">
-              <CheerGirlDancer side="left" teamColor={teamColor} reducedMotion={reducedMotion} />
+            {/* Cheer Girls Dance on Both Sides ONLY for the Winning Sold Team (never Admin) */}
+            <div className="mt-5 flex items-center justify-center gap-2 sm:gap-5">
+              {showCheerDancers && <CheerGirlDancer side="left" reducedMotion={reducedMotion} />}
 
               <motion.div
                 animate={reducedMotion ? undefined : { scale: [1, 1.03, 1] }}
@@ -180,10 +136,10 @@ export function SoldCelebrationOverlay({
                 style={{ borderColor: teamColor, backgroundColor: `${teamColor}26` }}
               >
                 {team.logo_url ? (
-                  <img src={team.logo_url} alt={team.team_name} className="h-11 w-11 rounded-lg object-contain" />
+                  <img src={team.logo_url} alt={team.team_name} className="h-12 w-12 rounded-lg object-contain" />
                 ) : (
                   <span
-                    className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg font-display text-sm font-bold text-white"
+                    className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg font-display text-sm font-bold text-white"
                     style={{ backgroundColor: teamColor }}
                   >
                     {team.team_code}
@@ -199,7 +155,7 @@ export function SoldCelebrationOverlay({
                 </div>
               </motion.div>
 
-              <CheerGirlDancer side="right" teamColor={teamColor} reducedMotion={reducedMotion} />
+              {showCheerDancers && <CheerGirlDancer side="right" reducedMotion={reducedMotion} />}
             </div>
           </motion.div>
         </motion.div>
