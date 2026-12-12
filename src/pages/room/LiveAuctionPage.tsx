@@ -41,7 +41,6 @@ import {
   validateClientBidEligibility,
 } from '@/utils/auctionRules'
 import { PlayerRevealOverlay } from '@/animations/PlayerRevealOverlay'
-import { PlayerTransitionVideoOverlay } from '@/animations/PlayerTransitionVideoOverlay'
 import { SoldCelebrationOverlay } from '@/animations/SoldCelebrationOverlay'
 import { UnsoldResultOverlay } from '@/animations/UnsoldResultOverlay'
 import { PlayerVisual } from '@/components/auction/PlayerVisual'
@@ -63,7 +62,6 @@ export function LiveAuctionPage() {
   const expiredVersionRef = useRef<number>(0)
 
   // Animation overlay state tracked by state_version transitions
-  const [showTransitionVideo, setShowTransitionVideo] = useState(false)
   const [showReveal, setShowReveal] = useState(false)
   const [showSold, setShowSold] = useState(false)
   const [showUnsold, setShowUnsold] = useState(false)
@@ -87,8 +85,7 @@ export function LiveAuctionPage() {
       (prevStatusRef.current !== 'nominated' ||
         prevNomPlayerRef.current !== state.current_auction_player_id)
     ) {
-      setShowTransitionVideo(true)
-      setShowReveal(false)
+      setShowReveal(true)
     }
     if (state.bidding_status === 'sold' && prevStatusRef.current !== 'sold') {
       setShowSold(true)
@@ -132,11 +129,6 @@ export function LiveAuctionPage() {
     snapshot.serverTimeOffsetMs,
     resync,
   ])
-
-  const handleTransitionVideoComplete = useCallback(() => {
-    setShowTransitionVideo(false)
-    setShowReveal(true)
-  }, [])
 
   const hideReveal = useCallback(() => {
     setShowReveal(false)
@@ -229,10 +221,6 @@ export function LiveAuctionPage() {
 
   return (
     <>
-      <PlayerTransitionVideoOverlay
-        visible={showTransitionVideo}
-        onComplete={handleTransitionVideoComplete}
-      />
       <PlayerRevealOverlay
         visible={showReveal}
         player={currentPlayer}
