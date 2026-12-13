@@ -1,5 +1,6 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { LoadingProvider } from '@/contexts/LoadingContext'
 import { ToastProvider } from '@/contexts/ToastContext'
 import { RetentionRtmPage } from '@/pages/room/RetentionRtmPage'
 
@@ -24,23 +25,40 @@ const miTeam = {
   team_code: 'MI',
   logo_url: null,
   theme_color: '#2563EB',
-  initial_purse: 100000000,
-  remaining_purse: 98000000,
+  initial_purse: 1200000000,
+  remaining_purse: 1200000000,
   squad_limit: 25,
   created_at: '',
 }
 
-const cskTeam = {
-  id: 't-csk',
+const availablePlayer = {
+  id: 'ap-1',
   auction_id: 'a1',
-  team_name: 'Chennai Super Kings',
-  team_code: 'CSK',
-  logo_url: null,
-  theme_color: '#F59E0B',
-  initial_purse: 100000000,
-  remaining_purse: 95000000,
-  squad_limit: 25,
-  created_at: '',
+  player_id: 'p-1',
+  auction_status: 'available' as const,
+  final_price: null,
+  winning_team_id: null,
+  nomination_order: null,
+  nominated_at: null,
+  completed_at: null,
+  player: {
+    id: 'p-1',
+    external_player_id: 'TATA2027-008',
+    player_name: 'Ben Stokes',
+    photo_url: null,
+    nationality: 'England',
+    age: 35,
+    player_role: 'all-rounder' as const,
+    batting_style: 'Left-hand bat',
+    bowling_style: 'RIGHT ARM Medium Fast',
+    player_category: 'Capped (AL1)',
+    base_price: 20000000,
+    previous_team: null,
+    player_statistics: {},
+    created_by: null,
+    created_at: '',
+    updated_at: '',
+  },
 }
 
 const baseSnapshot = {
@@ -54,11 +72,11 @@ const baseSnapshot = {
     host_name: 'Host',
     created_by: 'u-admin',
     room_code: 'ROOM1',
-    status: 'completed' as const,
+    status: 'lobby' as const,
     visibility: 'private' as const,
     currency: 'INR',
     max_teams: 15,
-    initial_purse: 100000000,
+    initial_purse: 1200000000,
     minimum_increment: 500000,
     min_base_price: 500000,
     max_base_price: null,
@@ -78,75 +96,17 @@ const baseSnapshot = {
     started_at: '',
     completed_at: '',
   },
-  teams: [miTeam, cskTeam],
-  squads: [
-    {
-      id: 'sq-1',
-      auction_id: 'a1',
-      team_id: 't-mi',
-      player_id: 'p-1',
-      auction_player_id: 'ap-1',
-      purchase_price: 2000000,
-      purchase_type: 'auction' as const,
-      purchased_at: '',
-      team: miTeam,
-      player: {
-        id: 'p-1',
-        external_player_id: 'BTPL001',
-        player_name: 'Rohit Sharma',
-        photo_url: null,
-        nationality: 'India',
-        age: 39,
-        player_role: 'batter' as const,
-        batting_style: 'Right-hand bat',
-        bowling_style: null,
-        player_category: 'Marquee',
-        base_price: 2000000,
-        previous_team: 'Mumbai Indians',
-        player_statistics: {},
-        created_by: null,
-        created_at: '',
-        updated_at: '',
-      },
-    },
-    {
-      id: 'sq-2',
-      auction_id: 'a1',
-      team_id: 't-csk',
-      player_id: 'p-2',
-      auction_player_id: 'ap-2',
-      purchase_price: 5000000,
-      purchase_type: 'auction' as const,
-      purchased_at: '',
-      team: cskTeam,
-      player: {
-        id: 'p-2',
-        external_player_id: 'BTPL002',
-        player_name: 'Ravindra Jadeja',
-        photo_url: null,
-        nationality: 'India',
-        age: 37,
-        player_role: 'all-rounder' as const,
-        batting_style: 'Left-hand bat',
-        bowling_style: 'Left-arm orthodox',
-        player_category: 'Marquee',
-        base_price: 2000000,
-        previous_team: 'Chennai Super Kings',
-        player_statistics: {},
-        created_by: null,
-        created_at: '',
-        updated_at: '',
-      },
-    },
-  ],
+  teams: [miTeam],
+  auctionPlayers: [availablePlayer],
+  squads: [],
 }
 
-describe('Direct Team Retention UI', () => {
+describe('Pre-Auction Direct Team Retention UI', () => {
   beforeEach(() => {
     vi.clearAllMocks()
   })
 
-  it('allows a team owner after auction completion to retain only their own sold players at the same price', async () => {
+  it('allows a team owner in lobby before auction starts to retain an available player at base or custom price', async () => {
     mockUseAuctionRoom.mockReturnValue({
       snapshot: baseSnapshot,
       myRole: 'team_owner',
@@ -156,26 +116,27 @@ describe('Direct Team Retention UI', () => {
     })
 
     render(
-      <ToastProvider>
-        <RetentionRtmPage />
-      </ToastProvider>
+      <LoadingProvider>
+        <ToastProvider>
+          <RetentionRtmPage />
+        </ToastProvider>
+      </LoadingProvider>
     )
 
-    expect(screen.getByText('Mumbai Indians · Direct Team Retention')).toBeInTheDocument()
-    expect(screen.getAllByText('Rohit Sharma').length).toBeGreaterThan(0)
-    expect(screen.queryByText('Ravindra Jadeja')).not.toBeInTheDocument()
+    expect(screen.getByText('Mumbai Indians · Pre-Auction Direct Retention')).toBeInTheDocument()
+    const priceInput = screen.getByLabelText('Retention Price') as HTMLInputElement
+    fireEvent.change(priceInput, { target: { value: '50000000' } })
 
-    const retainBtn = screen.getByRole('button', { name: /Retain at ₹20 L/i })
-    expect(retainBtn).toBeEnabled()
+    const retainBtn = screen.getByRole('button', { name: /Retain for ₹5 Cr/i })
     fireEvent.click(retainBtn)
 
     await waitFor(() => {
-      expect(mockRetainPlayer).toHaveBeenCalledWith('a1', 'ap-1')
+      expect(mockRetainPlayer).toHaveBeenCalledWith('a1', 'ap-1', 50000000)
       expect(mockResync).toHaveBeenCalled()
     })
   })
 
-  it('locks team retention actions until the auction has ended', () => {
+  it('locks pre-auction retention once the auction goes live', () => {
     mockUseAuctionRoom.mockReturnValue({
       snapshot: {
         ...baseSnapshot,
@@ -188,16 +149,18 @@ describe('Direct Team Retention UI', () => {
     })
 
     render(
-      <ToastProvider>
-        <RetentionRtmPage />
-      </ToastProvider>
+      <LoadingProvider>
+        <ToastProvider>
+          <RetentionRtmPage />
+        </ToastProvider>
+      </LoadingProvider>
     )
 
-    expect(screen.getByText(/Direct team retention opens after the auction ends/i)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /Retain at ₹20 L/i })).toBeDisabled()
+    expect(screen.getByText(/Pre-auction retention is closed now/i)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Retain for/i })).not.toBeInTheDocument()
   })
 
-  it('shows read-only overview to admin with no admin retention or RTM controls', () => {
+  it('shows read-only overview to admin with no admin retention controls', () => {
     mockUseAuctionRoom.mockReturnValue({
       snapshot: baseSnapshot,
       myRole: 'admin',
@@ -207,14 +170,14 @@ describe('Direct Team Retention UI', () => {
     })
 
     render(
-      <ToastProvider>
-        <RetentionRtmPage />
-      </ToastProvider>
+      <LoadingProvider>
+        <ToastProvider>
+          <RetentionRtmPage />
+        </ToastProvider>
+      </LoadingProvider>
     )
 
-    expect(screen.getByText(/Retention is controlled directly by each Team Owner, not by the Admin/i)).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /Confirm Retention/i })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /Exercise RTM/i })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /Retain at/i })).not.toBeInTheDocument()
+    expect(screen.getByText(/Retention happens at the start of the auction/i)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Retain for/i })).not.toBeInTheDocument()
   })
 })

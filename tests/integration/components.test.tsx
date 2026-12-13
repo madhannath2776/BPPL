@@ -64,7 +64,7 @@ describe('UI Components', () => {
       </MemoryRouter>
     )
     expect(screen.getByText('Welcome to BPPL Cricket Auction')).toBeInTheDocument()
-    expect(screen.getByText('How BPPL Auction Works')).toBeInTheDocument()
+    expect(screen.queryByText('How BPPL Auction Works')).not.toBeInTheDocument()
     expect(screen.getByText('Join With Room Code')).toBeInTheDocument()
   })
 

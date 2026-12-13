@@ -37,7 +37,6 @@ import { SelectField } from '@/components/ui/Select'
 import { formatCurrency } from '@/utils/currency'
 import {
   getCountryBadge,
-  getNextBidOptions,
   validateClientBidEligibility,
 } from '@/utils/auctionRules'
 import { PlayerRevealOverlay } from '@/animations/PlayerRevealOverlay'
@@ -59,7 +58,19 @@ export function LiveAuctionPage() {
   const [roleFilter, setRoleFilter] = useState('all')
   const [statusFilter, setStatusFilter] = useState('available')
   const [busyAction, setBusyAction] = useState<string | null>(null)
+  const [customIncrement, setCustomIncrement] = useState<number>(auction.minimum_increment)
+  const [personalMaxLimit, setPersonalMaxLimit] = useState<string>('')
   const expiredVersionRef = useRef<number>(0)
+
+  // Keep player custom increment synced at least to room minimum increment
+  useEffect(() => {
+    setCustomIncrement((prev) => Math.max(auction.minimum_increment, prev || auction.minimum_increment))
+  }, [auction.minimum_increment])
+
+  // Reset per-player personal bid limit when a new player is nominated
+  useEffect(() => {
+    setPersonalMaxLimit('')
+  }, [state.current_auction_player_id])
 
   // Animation overlay state tracked by state_version transitions
   const [showReveal, setShowReveal] = useState(false)
@@ -152,11 +163,6 @@ export function LiveAuctionPage() {
       void nominateRandomPlayer(auction.id).then(() => resync()).catch(() => {})
     }
   }, [isAdmin, autoRoundFlow, auction.id, auction.status, auctionPlayers, resync])
-
-  const bidOptions = useMemo(
-    () => getNextBidOptions(auction, state, currentAp),
-    [auction, state, currentAp]
-  )
 
   const filteredCatalogue = useMemo(() => {
     const q = searchQuery.trim().toLowerCase()
@@ -565,7 +571,19 @@ export function LiveAuctionPage() {
                   </div>
 
                   {(() => {
-                    const nextAmount = bidOptions[0] ?? 0
+                    const effectiveIncrement = Math.max(auction.minimum_increment, customIncrement || 0)
+                    const extraAboveMin = Math.max(0, effectiveIncrement - auction.minimum_increment)
+                    const nextAmount = currentPlayer
+                      ? state.highest_bid === null || state.highest_team_id === null
+                        ? currentPlayer.base_price + extraAboveMin
+                        : state.highest_bid + effectiveIncrement
+                      : 0
+
+                    const parsedMaxLimit =
+                      personalMaxLimit.trim() !== '' && Number.isFinite(Number(personalMaxLimit))
+                        ? Number(personalMaxLimit)
+                        : null
+
                     const check = nextAmount
                       ? validateClientBidEligibility({
                           auction,
@@ -577,21 +595,93 @@ export function LiveAuctionPage() {
                           nowMs: Date.now() + snapshot.serverTimeOffsetMs,
                         })
                       : { allowed: false, reason: 'Waiting for player nomination' }
+
+                    const incrementBelowMin = customIncrement < auction.minimum_increment
+                    const exceedsPersonalLimit =
+                      parsedMaxLimit !== null && parsedMaxLimit > 0 && nextAmount > parsedMaxLimit
+
+                    const blockedReason = incrementBelowMin
+                      ? `Bid increment must be at least ${formatCurrency(auction.minimum_increment, auction.currency)}`
+                      : exceedsPersonalLimit
+                      ? `Next bid (${formatCurrency(nextAmount, auction.currency)}) exceeds your personal limit (${formatCurrency(parsedMaxLimit, auction.currency)})`
+                      : check.reason
+
                     return (
-                      <Button
-                        variant="primary"
-                        size="lg"
-                        disabled={!check.allowed || busyAction !== null || !nextAmount}
-                        loading={busyAction === `bid-${nextAmount}`}
-                        onClick={() => void handlePlaceBid(nextAmount)}
-                        title={check.reason}
-                        className="w-full h-auto py-3 flex-col"
-                      >
-                        <span className="text-[11px] font-bold uppercase tracking-widest opacity-90">Place Bid</span>
-                        <span className="font-display text-xl font-bold">
-                          {nextAmount ? formatCurrency(nextAmount, auction.currency) : '—'}
-                        </span>
-                      </Button>
+                      <div className="space-y-3">
+                        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 rounded-2xl border border-stadium-border bg-stadium-deep/80 p-3">
+                          <div>
+                            <Input
+                              label={`My Bid Increment (Min ${formatCurrency(auction.minimum_increment, auction.currency)})`}
+                              type="number"
+                              min={auction.minimum_increment}
+                              step={auction.minimum_increment}
+                              value={customIncrement}
+                              onChange={(e) => setCustomIncrement(Number(e.target.value))}
+                              hint={formatCurrency(effectiveIncrement, auction.currency)}
+                            />
+                            <div className="mt-1.5 flex flex-wrap gap-1">
+                              {[1, 2, 5, 10].map((mult) => {
+                                const stepVal = auction.minimum_increment * mult
+                                return (
+                                  <button
+                                    key={mult}
+                                    type="button"
+                                    onClick={() => setCustomIncrement(stepVal)}
+                                    className={`rounded-md border px-1.5 py-0.5 text-[10px] font-semibold ${
+                                      customIncrement === stepVal
+                                        ? 'border-gold-400 bg-gold-500/20 text-gold-300'
+                                        : 'border-stadium-border text-slate-300 hover:border-gold-400/50'
+                                    }`}
+                                  >
+                                    {mult === 1 ? 'Min' : `+${formatCurrency(stepVal, auction.currency)}`}
+                                  </button>
+                                )
+                              })}
+                            </div>
+                          </div>
+
+                          <div>
+                            <Input
+                              label="My Max Bid Limit (Optional)"
+                              type="number"
+                              min={0}
+                              placeholder="No cap (use purse)"
+                              value={personalMaxLimit}
+                              onChange={(e) => setPersonalMaxLimit(e.target.value)}
+                              hint={
+                                parsedMaxLimit && parsedMaxLimit > 0
+                                  ? `Limit: ${formatCurrency(parsedMaxLimit, auction.currency)}`
+                                  : 'Unlimited up to team purse'
+                              }
+                            />
+                          </div>
+                        </div>
+
+                        <Button
+                          variant="primary"
+                          size="lg"
+                          disabled={
+                            !check.allowed ||
+                            incrementBelowMin ||
+                            exceedsPersonalLimit ||
+                            busyAction !== null ||
+                            !nextAmount
+                          }
+                          loading={busyAction === `bid-${nextAmount}`}
+                          onClick={() => void handlePlaceBid(nextAmount)}
+                          title={blockedReason}
+                          className="w-full h-auto py-3 flex-col"
+                        >
+                          <span className="text-[11px] font-bold uppercase tracking-widest opacity-90">Place Bid</span>
+                          <span className="font-display text-xl font-bold">
+                            {nextAmount ? formatCurrency(nextAmount, auction.currency) : '—'}
+                          </span>
+                        </Button>
+
+                        {(incrementBelowMin || exceedsPersonalLimit) && (
+                          <p className="text-center text-xs font-medium text-crimson-400">{blockedReason}</p>
+                        )}
+                      </div>
                     )
                   })()}
                 </>

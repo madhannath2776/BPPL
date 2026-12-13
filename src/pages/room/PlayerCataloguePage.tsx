@@ -390,15 +390,15 @@ export function PlayerCataloguePage() {
         <Card>
           <CardHeader>
             <div>
-              <CardTitle>IPL Player Catalogue & Bulk Import</CardTitle>
+              <CardTitle>TATA IPL 2027 Catalogue &amp; Bulk Import</CardTitle>
               <CardDescription>
-                Import all 300 IPL players (verified photos + animated avatars for no-image players), or upload your own CSV.
+                Import all 282 TATA IPL 2027 players (verified photos + animated avatars for no-image players), or upload your own CSV.
               </CardDescription>
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <Button size="sm" variant="pitch" onClick={() => void handleOpenIplBulkModal()}>
                 <Database className="h-4 w-4" />
-                Import All 300 IPL Players
+                Import 282 IPL 2027 Players
               </Button>
               <Button size="sm" onClick={openNewModal}>
                 <Plus className="h-4 w-4" />
@@ -756,8 +756,8 @@ export function PlayerCataloguePage() {
       <Modal
         open={iplModalOpen}
         onOpenChange={setIplModalOpen}
-        title="Full IPL 300-Player Pool — Pre-Import Validation Report"
-        description="Includes all 300 IPL players: verified licensed photos and animated cricket avatars for players without photos."
+        title="TATA IPL 2027 (282 Players) — Pre-Import Validation Report"
+        description="Includes all 282 players from TATA IPL 2027 Auction List with verified photos and animated cricket avatars."
       >
         {loadingIplDataset || !iplValidation ? (
           <BtplLoader mode="inline" label="Loading IPL player information..." />

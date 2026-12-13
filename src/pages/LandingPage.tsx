@@ -33,29 +33,6 @@ export function LandingPage() {
     },
   ]
 
-  const introSteps = [
-    {
-      step: '01',
-      title: 'Create Room & 15 Franchises',
-      desc: 'Set purse, squad limits, bid timer, and load all 15 IPL franchises with official transparent logos.',
-    },
-    {
-      step: '02',
-      title: 'Import All 300 IPL Players',
-      desc: 'Load all 300 IPL stars (194 verified photos + 106 animated cricket avatars for no-image players) or upload your custom CSV catalogue.',
-    },
-    {
-      step: '03',
-      title: 'Invite Owners via Room Code',
-      desc: 'Participants join your lobby in real time, pick or get assigned franchises, and mark ready.',
-    },
-    {
-      step: '04',
-      title: 'Live Auction & Victory Dance',
-      desc: 'Randomly draw players with stadium transitions, battle with live bids, and celebrate winning signings!',
-    },
-  ]
-
   return (
     <AppLayout>
       {/* Website Intro Hero */}
@@ -116,25 +93,6 @@ export function LandingPage() {
               />
             </div>
           </motion.div>
-        </div>
-      </section>
-
-      {/* Website Intro Walkthrough */}
-      <section className="mt-8">
-        <div className="mb-4 flex items-center justify-between">
-          <div>
-            <h2 className="font-display text-2xl font-bold text-white">How BPPL Auction Works</h2>
-            <p className="text-xs text-slate-400">From room creation to final squad report in four synchronized stages.</p>
-          </div>
-        </div>
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {introSteps.map((s) => (
-            <Card key={s.step} className="border-stadium-border/90 bg-stadium-deep/80 space-y-2">
-              <span className="font-mono text-xs font-bold tracking-widest text-gold-400">STEP {s.step}</span>
-              <h3 className="font-display text-base font-bold text-white">{s.title}</h3>
-              <p className="text-xs text-slate-400 leading-relaxed">{s.desc}</p>
-            </Card>
-          ))}
         </div>
       </section>
 

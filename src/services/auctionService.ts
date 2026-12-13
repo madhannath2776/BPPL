@@ -507,11 +507,16 @@ export async function confirmUnsold(auctionId: string): Promise<AuctionState> {
   return data as AuctionState
 }
 
-export async function retainPlayer(auctionId: string, auctionPlayerId: string): Promise<void> {
+export async function retainPlayer(
+  auctionId: string,
+  auctionPlayerId: string,
+  retentionPrice?: number
+): Promise<void> {
   const supabase = getSupabaseClient()
   const { error } = await supabase.rpc('retain_player', {
     p_auction_id: auctionId,
     p_auction_player_id: auctionPlayerId,
+    p_retention_price: retentionPrice ?? null,
   })
   if (error) throw error
 }
