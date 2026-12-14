@@ -204,14 +204,14 @@ export async function createAuctionRoom(payload: CreateAuctionPayload): Promise<
 export async function joinAuctionByCode(
   roomCode: string,
   asSpectator = false
-): Promise<{ auction_id: string; room_code: string; role: string; team_id: string | null }> {
+): Promise<{ auction_id: string; room_code: string; role: string; team_id: string | null; status?: string }> {
   const supabase = getSupabaseClient()
   const { data, error } = await supabase.rpc('join_auction_by_code', {
     p_room_code: roomCode,
     p_as_spectator: asSpectator,
   })
   if (error) throw error
-  return data as { auction_id: string; room_code: string; role: string; team_id: string | null }
+  return data as { auction_id: string; room_code: string; role: string; team_id: string | null; status?: string }
 }
 
 export async function updateAuctionSettings(auctionId: string, patch: Partial<Auction>): Promise<Auction> {

@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { ArrowRight, Gavel, Globe, PlusCircle, RotateCcw, Shield, Trash2, Users } from 'lucide-react'
+import { ArrowRight, Eye, Gavel, Globe, PlusCircle, RotateCcw, Shield, Trash2, Users } from 'lucide-react'
 import { AppLayout } from '@/layouts/AppLayout'
 import { useAuth } from '@/contexts/AuthContext'
 import { useLoading } from '@/contexts/LoadingContext'
@@ -52,14 +52,19 @@ export function DashboardPage() {
     }
   }, [user, notify])
 
-  const handleQuickJoin = async (e: React.FormEvent) => {
+  const handleQuickJoin = async (e: React.FormEvent, asSpectator = false) => {
     e.preventDefault()
     if (!quickCode.trim()) return
     setJoining(true)
     try {
-      const res = await joinAuctionByCode(quickCode.trim(), false)
-      notify({ title: `Joined room ${res.room_code}`, variant: 'success' })
-      navigate(`/auctions/${res.auction_id}/lobby`)
+      const res = await joinAuctionByCode(quickCode.trim(), asSpectator)
+      notify({
+        title: `Joined room ${res.room_code}`,
+        description: `Role: ${res.role.replace('_', ' ')}`,
+        variant: 'success',
+      })
+      const goLive = res.role === 'spectator' && res.status === 'live'
+      navigate(goLive ? `/auctions/${res.auction_id}/live` : `/auctions/${res.auction_id}/lobby`)
     } catch (err) {
       notify({
         title: 'Failed to join room',
@@ -205,7 +210,7 @@ export function DashboardPage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
-            <form onSubmit={handleQuickJoin} className="flex items-center gap-2">
+            <form onSubmit={(e) => void handleQuickJoin(e, false)} className="flex flex-wrap items-center gap-2">
               <Input
                 placeholder="Room code (e.g. A4F9B2)"
                 value={quickCode}
@@ -214,6 +219,16 @@ export function DashboardPage() {
               />
               <Button type="submit" variant="secondary" loading={joining}>
                 Join
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={!quickCode.trim() || joining}
+                onClick={(e) => void handleQuickJoin(e, true)}
+                title="Watch live bidding as a read-only spectator"
+              >
+                <Eye className="h-4 w-4 text-sky-400" />
+                Spectate
               </Button>
             </form>
             <Link to="/auctions/new">
@@ -286,14 +301,27 @@ export function DashboardPage() {
                       Season {a.season} · Code <span className="font-mono text-gold-300">{a.room_code}</span>
                     </p>
                   </div>
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    onClick={() => navigate(`/join?code=${encodeURIComponent(a.room_code)}`)}
-                  >
-                    <Gavel className="h-4 w-4" />
-                    Join Room
-                  </Button>
+                  <div className="flex flex-wrap gap-2">
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      className="flex-1"
+                      onClick={() => navigate(`/join?code=${encodeURIComponent(a.room_code)}`)}
+                    >
+                      <Gavel className="h-4 w-4" />
+                      Join Room
+                    </Button>
+                    {a.allow_spectators && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => navigate(`/join?code=${encodeURIComponent(a.room_code)}&spectator=1`)}
+                      >
+                        <Eye className="h-4 w-4 text-sky-400" />
+                        Watch
+                      </Button>
+                    )}
+                  </div>
                 </Card>
               ))}
             </div>

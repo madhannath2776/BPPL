@@ -4,6 +4,7 @@ import {
   Activity,
   BarChart3,
   ClipboardList,
+  Eye,
   Gavel,
   History,
   Menu,
@@ -78,6 +79,12 @@ export function AuctionRoomLayout({
                 <Badge variant={auction.status === 'live' ? 'pitch' : 'gold'}>
                   {auction.status.toUpperCase()}
                 </Badge>
+                {role === 'spectator' && (
+                  <Badge variant="sky">
+                    <Eye className="h-3 w-3" />
+                    SPECTATOR
+                  </Badge>
+                )}
               </div>
               <p className="text-xs text-slate-400">
                 Room <span className="font-mono font-bold text-gold-300">{auction.room_code}</span> · {auction.season}

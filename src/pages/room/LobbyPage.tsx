@@ -56,6 +56,11 @@ export function LobbyPage() {
   const { auction, teams = [], members = [], auctionPlayers = [], squads = [] } = snapshot
   const onlineIds = useMemo(() => new Set(presenceUsers.map((p) => p.user_id)), [presenceUsers])
   const inviteLink = `${window.location.origin}/join?code=${encodeURIComponent(auction.room_code)}`
+  const spectatorLink = `${window.location.origin}/join?code=${encodeURIComponent(auction.room_code)}&spectator=1`
+  const spectatorCount = useMemo(
+    () => members.filter((m) => m.membership_status === 'active' && m.role === 'spectator').length,
+    [members]
+  )
   const isLocked = Boolean(auction.team_allocation_locked)
   const prevStatusRef = useRef(auction.status)
 
@@ -306,6 +311,10 @@ export function LobbyPage() {
               <Badge variant="slate">
                 <Users className="h-3 w-3" /> {members.length} Joined · {onlineIds.size} Online
               </Badge>
+              <Badge variant={auction.allow_spectators ? 'sky' : 'slate'}>
+                <Eye className="h-3 w-3" />
+                {auction.allow_spectators ? `Spectators On (${spectatorCount})` : 'Spectators Off'}
+              </Badge>
             </div>
             <h1 className="mt-2 font-display text-3xl font-bold text-white">{auction.auction_name}</h1>
             <p className="text-sm text-slate-400">
@@ -327,6 +336,12 @@ export function LobbyPage() {
               <Copy className="h-4 w-4" />
               Invite Link
             </Button>
+            {auction.allow_spectators && (
+              <Button variant="outline" size="sm" onClick={() => void copyValue(spectatorLink, 'Spectator link')}>
+                <Eye className="h-4 w-4 text-sky-400" />
+                Spectator Link
+              </Button>
+            )}
             {myMember && (
               <Button
                 variant={myMember.is_ready ? 'pitch' : 'outline'}
@@ -620,7 +635,11 @@ export function LobbyPage() {
                         {m.is_ready && <Badge variant="pitch">Ready</Badge>}
                       </div>
                       <p className="text-xs text-slate-400">
-                        {assignedTeam ? `Assigned: ${assignedTeam.team_name}` : 'Awaiting random team draw'}
+                        {m.role === 'spectator'
+                          ? 'Spectator · Watching live'
+                          : assignedTeam
+                          ? `Assigned: ${assignedTeam.team_name}`
+                          : 'Awaiting random team draw'}
                       </p>
                     </div>
                   </div>

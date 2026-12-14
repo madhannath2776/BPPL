@@ -4,6 +4,7 @@ import {
   CheckCircle2,
   Clock,
   Dices,
+  Eye,
   Pause,
   Play,
   RotateCcw,
@@ -60,7 +61,7 @@ export function LiveAuctionPage() {
   const { runWithLoading } = useLoading()
   const navigate = useSafeNavigate()
 
-  const { auction, state, teams = [], members = [], auctionPlayers = [], squads = [] } = snapshot
+  const { auction, state, teams = [], members = [], auctionPlayers = [], squads = [], recentBids = [] } = snapshot
 
   const [nominationModalOpen, setNominationModalOpen] = useState(false)
   const [autoRoundFlow, setAutoRoundFlow] = useState(true)
@@ -113,6 +114,17 @@ export function LiveAuctionPage() {
   const highestTeam = useMemo(
     () => teams.find((t) => t.id === state.highest_team_id) ?? null,
     [teams, state.highest_team_id]
+  )
+  const spectatorCount = useMemo(
+    () => members.filter((m) => m.membership_status === 'active' && m.role === 'spectator').length,
+    [members]
+  )
+  const currentPlayerBids = useMemo(
+    () =>
+      state.current_auction_player_id
+        ? recentBids.filter((b) => b.auction_player_id === state.current_auction_player_id).slice(0, 5)
+        : [],
+    [recentBids, state.current_auction_player_id]
   )
   const rtmTeam = useMemo(
     () => teams.find((t) => t.id === state.rtm_team_id) ?? null,
@@ -837,11 +849,85 @@ export function LiveAuctionPage() {
                     )
                   })()}
                 </>
+              ) : myRole === 'spectator' ? (
+                <div className="space-y-3 rounded-2xl border border-sky-400/35 bg-sky-500/5 p-3.5 text-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <Badge variant="sky">
+                      <Eye className="h-3 w-3" />
+                      SPECTATOR MODE · WATCHING LIVE BID
+                    </Badge>
+                    <span className="font-mono text-[11px] text-slate-300">
+                      {spectatorCount} watching · Read-Only
+                    </span>
+                  </div>
+
+                  {currentPlayerBids.length > 0 ? (
+                    <div className="space-y-1.5">
+                      <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                        Latest Bids on {currentPlayer?.player_name ?? 'Current Player'}
+                      </p>
+                      <div className="space-y-1 max-h-28 overflow-y-auto pr-1">
+                        {currentPlayerBids.map((b, idx) => {
+                          const bidTeam = b.team ?? teams.find((t) => t.id === b.team_id)
+                          return (
+                            <div
+                              key={b.id}
+                              className={`flex items-center justify-between rounded-lg border px-2.5 py-1.5 ${
+                                idx === 0
+                                  ? 'border-gold-400/50 bg-gold-500/10 text-white'
+                                  : 'border-stadium-border/70 bg-stadium-deep/80 text-slate-300'
+                              }`}
+                            >
+                              <span className="font-semibold">
+                                {bidTeam?.team_name ?? bidTeam?.team_code ?? 'Franchise'}
+                              </span>
+                              <span className="font-mono font-bold text-gold-300">
+                                {formatCurrency(b.bid_amount, auction.currency)}
+                              </span>
+                            </div>
+                          )
+                        })}
+                      </div>
+                    </div>
+                  ) : (
+                    <p className="text-slate-300">
+                      Live synchronized view active — bids, countdowns, and results update automatically in real time.
+                    </p>
+                  )}
+
+                  <div className="flex flex-wrap gap-2 pt-1">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="secondary"
+                      soundEffect="nav"
+                      onClick={() => navigate(`/auctions/${auction.id}/squad`)}
+                    >
+                      View Squads
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="secondary"
+                      soundEffect="nav"
+                      onClick={() => navigate(`/auctions/${auction.id}/purse`)}
+                    >
+                      Team Purses
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="secondary"
+                      soundEffect="nav"
+                      onClick={() => navigate(`/auctions/${auction.id}/sold`)}
+                    >
+                      Sold List
+                    </Button>
+                  </div>
+                </div>
               ) : (
                 <div className="rounded-xl border border-stadium-border bg-stadium-deep/70 p-3 text-center text-xs text-slate-400">
-                  {myRole === 'spectator'
-                    ? 'Spectator Mode — Live updates enabled, bidding disabled.'
-                    : isAdmin
+                  {isAdmin
                     ? 'Administrator Mode — Use the control bar above to manage nominations & results.'
                     : 'No team assigned to your account in this auction.'}
                 </div>

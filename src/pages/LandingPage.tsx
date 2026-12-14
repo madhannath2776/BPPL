@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
 import { motion, useReducedMotion } from 'framer-motion'
-import { ArrowRight, Gavel, ShieldCheck, Sparkles, Timer, Trophy, Users } from 'lucide-react'
+import { ArrowRight, Eye, Gavel, ShieldCheck, Sparkles, Timer, Trophy, Users } from 'lucide-react'
 import { AppLayout } from '@/layouts/AppLayout'
 import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
@@ -74,6 +74,12 @@ export function LandingPage() {
               <Link to="/join">
                 <Button variant="secondary" size="lg">
                   Join With Room Code
+                </Button>
+              </Link>
+              <Link to="/join?spectator=1">
+                <Button variant="outline" size="lg">
+                  <Eye className="h-5 w-5 text-sky-400" />
+                  Watch Live (Spectator)
                 </Button>
               </Link>
             </div>
