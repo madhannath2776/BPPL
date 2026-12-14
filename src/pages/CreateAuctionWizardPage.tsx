@@ -780,9 +780,9 @@ export function CreateAuctionWizardPage() {
               <div className="space-y-4">
                 <CardHeader className="mb-2">
                   <div>
-                    <CardTitle>Step 4 · Player Catalogue (TATA IPL 2027 List or CSV)</CardTitle>
+                    <CardTitle>Step 4 · Player Catalogue (IPL Player List or CSV)</CardTitle>
                     <CardDescription>
-                      All {queuedVerifiedPlayers.length || 282} TATA IPL 2027 players (verified photos + animated cricket avatars) are ready to load into your auction, or upload a custom CSV.
+                      All {queuedVerifiedPlayers.length || 423} IPL players (verified photos + animated cricket avatars) are ready to load into your auction, or upload a custom CSV.
                     </CardDescription>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
@@ -794,8 +794,8 @@ export function CreateAuctionWizardPage() {
                       onClick={() => void handleLoadVerifiedPlayersPreset()}
                     >
                       {queuedVerifiedPlayers.length > 0
-                        ? `Loaded ${queuedVerifiedPlayers.length} IPL 2027 Players`
-                        : 'Load 282 IPL 2027 Players'}
+                        ? `Loaded ${queuedVerifiedPlayers.length} IPL Players`
+                        : 'Load 423 IPL Players'}
                     </Button>
                     {queuedVerifiedPlayers.length > 0 && (
                       <Button

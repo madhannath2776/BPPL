@@ -1,9 +1,9 @@
 {
-  "generated": "2026-12-13T14:41:43.966Z",
-  "source": "TATA IPL 2027 - AUCTION LIST - 3.12.26 (PDF)",
-  "totalPlayers": 282,
-  "uniquePlayerIds": 282,
-  "withVerifiedPhoto": 46,
-  "avatarFallbackCount": 236,
-  "photoCoveragePercent": 16.3
+  "total_players": 423,
+  "unique_ids": 423,
+  "unique_names": 423,
+  "verified_photos": 172,
+  "avatar_fallbacks": 251,
+  "missing_age": 27,
+  "generated_at": "2026-12-14T07:26:36.462Z"
 }
