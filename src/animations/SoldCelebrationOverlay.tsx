@@ -51,6 +51,7 @@ export function SoldCelebrationOverlay({
   finalPrice,
   currency,
   showCheerDancers = false,
+  isRtm = false,
   onDone,
 }: {
   visible: boolean
@@ -59,6 +60,7 @@ export function SoldCelebrationOverlay({
   finalPrice: number | null
   currency: string
   showCheerDancers?: boolean
+  isRtm?: boolean
   onDone: () => void
 }) {
   const reducedMotion = useReducedMotion()
@@ -103,7 +105,7 @@ export function SoldCelebrationOverlay({
               transition={{ delay: 0.15, type: 'spring' }}
               className="mx-auto inline-block rounded-xl border-2 border-pitch-400 bg-pitch-500/20 px-6 py-1.5 font-display text-3xl font-bold tracking-[0.25em] text-pitch-400"
             >
-              SOLD!
+              {isRtm ? 'SOLD VIA RTM!' : 'SOLD!'}
             </motion.div>
 
             <div className="mt-5 flex items-center justify-center gap-4">
@@ -147,7 +149,7 @@ export function SoldCelebrationOverlay({
                 )}
                 <div className="min-w-0 text-left">
                   <p className="text-[10px] font-semibold uppercase tracking-widest text-gold-300">
-                    Winning Franchise
+                    {isRtm ? 'Winning Franchise · RTM' : 'Winning Franchise'}
                   </p>
                   <p className="truncate font-display text-lg sm:text-xl font-bold text-white">
                     {team.team_name}

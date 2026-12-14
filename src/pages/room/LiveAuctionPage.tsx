@@ -17,15 +17,19 @@ import {
   completeAuction,
   confirmSold,
   confirmUnsold,
+  finalizeRtmMatch,
   nominatePlayer,
   nominateRandomPlayer,
   pauseAuction,
   placeBid,
   resolveExpiredRound,
+  respondRtmOffer,
   resumeAuction,
   startBidding,
+  submitRtmCounterBid,
   undoLastAction,
 } from '@/services/auctionService'
+import { RtmPanel } from '@/components/auction/RtmPanel'
 import { useLoading } from '@/contexts/LoadingContext'
 import { useToast } from '@/contexts/ToastContext'
 import { Button } from '@/components/ui/Button'
@@ -88,6 +92,11 @@ export function LiveAuctionPage() {
     () => teams.find((t) => t.id === state.highest_team_id) ?? null,
     [teams, state.highest_team_id]
   )
+  const rtmTeam = useMemo(
+    () => teams.find((t) => t.id === state.rtm_team_id) ?? null,
+    [teams, state.rtm_team_id]
+  )
+  const isRtmStage = ['rtm_offer', 'rtm_counter', 'rtm_match'].includes(state.bidding_status)
 
   useEffect(() => {
     if (
@@ -218,6 +227,69 @@ export function LiveAuctionPage() {
     }
   }
 
+  const handleRespondRtmOffer = async (accept: boolean) => {
+    setBusyAction(accept ? 'rtm-accept' : 'rtm-decline')
+    try {
+      await respondRtmOffer(auction.id, accept)
+      await resync()
+      notify({
+        title: accept ? 'RTM Accepted — Highest bidder gets one final raise' : 'RTM Declined — Sold to highest bidder',
+        variant: accept ? 'info' : 'success',
+      })
+    } catch (err) {
+      notify({
+        title: 'RTM response failed',
+        description: err instanceof Error ? err.message : 'Unable to process RTM decision',
+        variant: 'error',
+      })
+      await resync()
+    } finally {
+      setBusyAction(null)
+    }
+  }
+
+  const handleSubmitRtmCounter = async (newBid: number | null) => {
+    setBusyAction(newBid === null ? 'rtm-pass' : 'rtm-counter')
+    try {
+      await submitRtmCounterBid(auction.id, newBid)
+      await resync()
+      notify({
+        title: newBid === null ? 'Bid kept — Previous team can now match' : 'Final bid increase submitted',
+        variant: 'info',
+      })
+    } catch (err) {
+      notify({
+        title: 'Counter-bid failed',
+        description: err instanceof Error ? err.message : 'Unable to submit counter-bid',
+        variant: 'error',
+      })
+      await resync()
+    } finally {
+      setBusyAction(null)
+    }
+  }
+
+  const handleFinalizeRtmMatch = async (match: boolean) => {
+    setBusyAction(match ? 'rtm-match-yes' : 'rtm-match-no')
+    try {
+      await finalizeRtmMatch(auction.id, match)
+      await resync()
+      notify({
+        title: match ? 'RTM Matched — Player returns to previous team!' : 'RTM Declined — Sold to highest bidder',
+        variant: 'success',
+      })
+    } catch (err) {
+      notify({
+        title: 'RTM decision failed',
+        description: err instanceof Error ? err.message : 'Unable to finalize RTM match',
+        variant: 'error',
+      })
+      await resync()
+    } finally {
+      setBusyAction(null)
+    }
+  }
+
   const timerPercent =
     auction.bid_timer_seconds > 0
       ? Math.min(100, Math.round((remainingSeconds / auction.bid_timer_seconds) * 100))
@@ -240,6 +312,7 @@ export function LiveAuctionPage() {
         finalPrice={state.highest_bid}
         currency={auction.currency}
         showCheerDancers={isWinningSoldTeam}
+        isRtm={Boolean(state.rtm_team_id && state.highest_team_id && state.rtm_team_id === state.highest_team_id)}
         onDone={hideSold}
       />
       <UnsoldResultOverlay
@@ -263,7 +336,7 @@ export function LiveAuctionPage() {
                   }
                   disabled={
                     auction.status !== 'live' ||
-                    ['nominated', 'bidding', 'paused'].includes(state.bidding_status)
+                    ['nominated', 'bidding', 'paused', 'rtm_offer', 'rtm_counter', 'rtm_match'].includes(state.bidding_status)
                   }
                 >
                   <Dices className="h-4 w-4" />
@@ -276,7 +349,7 @@ export function LiveAuctionPage() {
                   onClick={() => setNominationModalOpen(true)}
                   disabled={
                     auction.status !== 'live' ||
-                    ['nominated', 'bidding', 'paused'].includes(state.bidding_status)
+                    ['nominated', 'bidding', 'paused', 'rtm_offer', 'rtm_counter', 'rtm_match'].includes(state.bidding_status)
                   }
                 >
                   <UserPlus className="h-4 w-4" />
@@ -500,7 +573,7 @@ export function LiveAuctionPage() {
             <div className="space-y-4">
               <div className="flex items-center justify-between">
                 <Badge variant={state.bidding_status === 'bidding' ? 'pitch' : 'gold'}>
-                  STATUS: {state.bidding_status.toUpperCase()}
+                  STATUS: {state.bidding_status.replace(/_/g, ' ').toUpperCase()}
                 </Badge>
                 <div className="flex items-center gap-2 font-mono text-sm font-bold">
                   <Clock className={`h-4 w-4 ${remainingSeconds <= 5 ? 'text-crimson-400' : 'text-gold-400'}`} />
@@ -557,9 +630,24 @@ export function LiveAuctionPage() {
               </div>
             </div>
 
-            {/* Participant Bid Console */}
+            {/* Participant Bid Console OR Live RTM Console */}
             <div className="space-y-3">
-              {myTeam ? (
+              {isRtmStage ? (
+                <RtmPanel
+                  auction={auction}
+                  state={state}
+                  currentPlayer={currentPlayer}
+                  highestTeam={highestTeam}
+                  rtmTeam={rtmTeam}
+                  myTeam={myTeam}
+                  isAdmin={isAdmin}
+                  squads={squads}
+                  busyAction={busyAction}
+                  onRespondOffer={handleRespondRtmOffer}
+                  onSubmitCounterBid={handleSubmitRtmCounter}
+                  onFinalizeMatch={handleFinalizeRtmMatch}
+                />
+              ) : myTeam ? (
                 <>
                   <div className="flex items-center justify-between rounded-xl border border-stadium-border bg-stadium-deep/80 px-3.5 py-2 text-xs">
                     <span className="text-slate-300">

@@ -507,6 +507,39 @@ export async function confirmUnsold(auctionId: string): Promise<AuctionState> {
   return data as AuctionState
 }
 
+export async function respondRtmOffer(auctionId: string, accept: boolean): Promise<AuctionState> {
+  const supabase = getSupabaseClient()
+  const { data, error } = await supabase.rpc('respond_rtm_offer', {
+    p_auction_id: auctionId,
+    p_accept: accept,
+  })
+  if (error) throw error
+  return data as AuctionState
+}
+
+export async function submitRtmCounterBid(
+  auctionId: string,
+  newBid: number | null
+): Promise<AuctionState> {
+  const supabase = getSupabaseClient()
+  const { data, error } = await supabase.rpc('submit_rtm_counter_bid', {
+    p_auction_id: auctionId,
+    p_new_bid: newBid,
+  })
+  if (error) throw error
+  return data as AuctionState
+}
+
+export async function finalizeRtmMatch(auctionId: string, match: boolean): Promise<AuctionState> {
+  const supabase = getSupabaseClient()
+  const { data, error } = await supabase.rpc('finalize_rtm_match', {
+    p_auction_id: auctionId,
+    p_match: match,
+  })
+  if (error) throw error
+  return data as AuctionState
+}
+
 export async function retainPlayer(
   auctionId: string,
   auctionPlayerId: string,

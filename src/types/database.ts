@@ -5,7 +5,16 @@ export type MembershipStatus = 'active' | 'removed' | 'pending'
 export type PlayerRole = 'batter' | 'bowler' | 'all-rounder' | 'wicketkeeper'
 export type PlayerActiveStatus = 'active' | 'retired' | 'historical'
 export type AuctionPlayerStatus = 'available' | 'nominated' | 'bidding' | 'sold' | 'unsold' | 'withdrawn'
-export type BiddingStatus = 'idle' | 'nominated' | 'bidding' | 'paused' | 'sold' | 'unsold'
+export type BiddingStatus =
+  | 'idle'
+  | 'nominated'
+  | 'bidding'
+  | 'paused'
+  | 'rtm_offer'
+  | 'rtm_counter'
+  | 'rtm_match'
+  | 'sold'
+  | 'unsold'
 export type PurchaseType = 'auction' | 'retention' | 'RTM'
 export type AuctionEventType =
   | 'PLAYER_NOMINATED'
@@ -21,6 +30,11 @@ export type AuctionEventType =
   | 'PLAYER_RETAINED'
   | 'PLAYER_UNRETAINED'
   | 'RTM_EXERCISED'
+  | 'RTM_OFFERED'
+  | 'RTM_ACCEPTED'
+  | 'RTM_COUNTER_BID'
+  | 'RTM_COUNTER_SKIPPED'
+  | 'RTM_DECLINED'
   | 'PLAYER_REAUCTIONED'
   | 'AUCTION_UNDONE'
   | 'AUCTION_COMPLETED'
@@ -175,6 +189,8 @@ export interface AuctionState {
   bidding_status: BiddingStatus
   bid_started_at: string | null
   bid_ends_at: string | null
+  rtm_team_id?: string | null
+  rtm_initial_bid?: number | null
   state_version: number
   updated_at: string
 }

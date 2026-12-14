@@ -20,6 +20,9 @@ vi.mock('@/services/auctionService', () => ({
   resumeAuction: vi.fn(),
   startBidding: vi.fn(),
   undoLastAction: vi.fn(),
+  respondRtmOffer: vi.fn(),
+  submitRtmCounterBid: vi.fn(),
+  finalizeRtmMatch: vi.fn(),
 }))
 
 vi.mock('@/pages/room/AuctionRoomShell', () => ({

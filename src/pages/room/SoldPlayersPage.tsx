@@ -8,7 +8,7 @@ import { formatCurrency } from '@/utils/currency'
 
 export function SoldPlayersPage() {
   const { snapshot } = useAuctionRoom()
-  const { auction, auctionPlayers } = snapshot
+  const { auction, auctionPlayers, squads } = snapshot
   const [search, setSearch] = useState('')
 
   const sold = useMemo(() => {
@@ -60,6 +60,9 @@ export function SoldPlayersPage() {
                   {formatCurrency(ap.final_price ?? 0, auction.currency)}
                 </p>
                 <Badge variant="pitch">SOLD</Badge>
+                {squads.find((s) => s.auction_player_id === ap.id)?.purchase_type === 'RTM' && (
+                  <Badge variant="gold" className="ml-1">RTM</Badge>
+                )}
               </div>
             </div>
           ))}
