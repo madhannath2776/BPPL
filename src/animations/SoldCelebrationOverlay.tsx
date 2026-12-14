@@ -75,7 +75,7 @@ export function SoldCelebrationOverlay({
         colors: ['#F59E0B', '#FDE68A', '#10B981', team.theme_color || '#FFFFFF'],
       })
     }
-    const timer = window.setTimeout(onDone, reducedMotion ? 1800 : 3800)
+    const timer = window.setTimeout(onDone, reducedMotion ? 900 : 1800)
     return () => {
       window.clearTimeout(timer)
     }

@@ -8,6 +8,7 @@ import type {
   AuctionState,
   AuditLog,
   Bid,
+  Player,
   Team,
   TeamSquadEntry,
 } from '@/types/database'
@@ -117,32 +118,34 @@ export async function fetchAuctionSnapshot(auctionId: string): Promise<LiveAucti
     supabase.from('teams').select('*').eq('auction_id', auctionId).order('created_at', { ascending: true }),
     supabase
       .from('auction_members')
-      .select('*, profile:profiles(*), team:teams(*)')
+      .select('*, profile:profiles(id,display_name,email,avatar_url,created_at,updated_at)')
       .eq('auction_id', auctionId)
       .eq('membership_status', 'active')
       .order('joined_at', { ascending: true }),
     supabase
       .from('auction_players')
-      .select('*, player:players(*), winning_team:teams(*)')
+      .select(
+        'id,auction_id,player_id,auction_status,final_price,winning_team_id,nomination_order,nominated_at,completed_at,player:players(id,external_player_id,player_name,photo_url,nationality,age,player_role,batting_style,bowling_style,player_category,base_price,previous_team,active_status,player_statistics,created_by,created_at,updated_at)'
+      )
       .eq('auction_id', auctionId)
       .order('nomination_order', { ascending: true, nullsFirst: false }),
     supabase
       .from('team_squad')
-      .select('*, player:players(*), team:teams(*)')
+      .select('id,auction_id,team_id,player_id,auction_player_id,purchase_price,purchase_type,purchased_at')
       .eq('auction_id', auctionId)
       .order('purchased_at', { ascending: true }),
     supabase
       .from('bids')
-      .select('*, team:teams(*)')
+      .select('id,auction_id,auction_player_id,team_id,bidder_user_id,bid_amount,bid_sequence,created_at')
       .eq('auction_id', auctionId)
       .order('created_at', { ascending: false })
-      .limit(40),
+      .limit(25),
     supabase
       .from('auction_events')
       .select('*')
       .eq('auction_id', auctionId)
       .order('sequence_number', { ascending: false })
-      .limit(60),
+      .limit(30),
   ])
 
   if (auctionRes.error) throw auctionRes.error
@@ -154,16 +157,79 @@ export async function fetchAuctionSnapshot(auctionId: string): Promise<LiveAucti
   if (bidsRes.error) throw bidsRes.error
   if (eventsRes.error) throw eventsRes.error
 
+  const teams = (teamsRes.data ?? []) as Team[]
+  const teamById = new Map(teams.map((t) => [t.id, t]))
+
+  const rawAuctionPlayers = (playersRes.data ?? []) as unknown as AuctionPlayer[]
+  const playerById = new Map<string, Player>()
+  const auctionPlayers: AuctionPlayer[] = rawAuctionPlayers.map((ap) => {
+    const resolvedPlayer = Array.isArray(ap.player) ? (ap.player[0] as Player | undefined) : ap.player
+    if (resolvedPlayer) playerById.set(resolvedPlayer.id, resolvedPlayer)
+    return {
+      ...ap,
+      player: resolvedPlayer,
+      winning_team: ap.winning_team_id ? teamById.get(ap.winning_team_id) ?? null : null,
+    }
+  })
+
+  const members = ((membersRes.data ?? []) as unknown as AuctionMember[]).map((m) => ({
+    ...m,
+    profile: Array.isArray(m.profile) ? m.profile[0] ?? null : m.profile,
+    team: m.team_id ? teamById.get(m.team_id) ?? null : null,
+  }))
+
+  const squads = ((squadsRes.data ?? []) as TeamSquadEntry[]).map((s) => ({
+    ...s,
+    player: playerById.get(s.player_id),
+    team: teamById.get(s.team_id),
+  }))
+
+  const recentBids = ((bidsRes.data ?? []) as Bid[]).map((b) => ({
+    ...b,
+    team: teamById.get(b.team_id) ?? null,
+  }))
+
+  return {
+    auction: auctionRes.data as Auction,
+    state: stateRes.data as AuctionState,
+    teams,
+    members,
+    auctionPlayers,
+    squads,
+    recentBids,
+    recentEvents: (eventsRes.data ?? []) as AuctionEvent[],
+    serverTimeOffsetMs: offsetMs,
+  }
+}
+
+export async function fetchLiveDelta(auctionId: string): Promise<{
+  auction: Auction
+  state: AuctionState
+  teams: Team[]
+  squads: TeamSquadEntry[]
+}> {
+  const supabase = getSupabaseClient()
+  const [auctionRes, stateRes, teamsRes, squadsRes] = await Promise.all([
+    supabase.from('auctions').select('*').eq('id', auctionId).single(),
+    supabase.from('auction_state').select('*').eq('auction_id', auctionId).single(),
+    supabase.from('teams').select('*').eq('auction_id', auctionId).order('created_at', { ascending: true }),
+    supabase
+      .from('team_squad')
+      .select('id,auction_id,team_id,player_id,auction_player_id,purchase_price,purchase_type,purchased_at')
+      .eq('auction_id', auctionId)
+      .order('purchased_at', { ascending: true }),
+  ])
+
+  if (auctionRes.error) throw auctionRes.error
+  if (stateRes.error) throw stateRes.error
+  if (teamsRes.error) throw teamsRes.error
+  if (squadsRes.error) throw squadsRes.error
+
   return {
     auction: auctionRes.data as Auction,
     state: stateRes.data as AuctionState,
     teams: (teamsRes.data ?? []) as Team[],
-    members: (membersRes.data ?? []) as AuctionMember[],
-    auctionPlayers: (playersRes.data ?? []) as AuctionPlayer[],
     squads: (squadsRes.data ?? []) as TeamSquadEntry[],
-    recentBids: (bidsRes.data ?? []) as Bid[],
-    recentEvents: (eventsRes.data ?? []) as AuctionEvent[],
-    serverTimeOffsetMs: offsetMs,
   }
 }
 

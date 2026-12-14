@@ -7,7 +7,7 @@ import { ErrorReconnectPage } from '@/pages/ErrorReconnectPage'
 import { BtplLoader } from '@/components/ui/BtplLoader'
 import type { ShuffledTeamAllocation } from '@/services/auctionService'
 import type { ConnectionStatus, LiveAuctionSnapshot, PresenceParticipant } from '@/types/auction'
-import type { AuctionMember, MemberRole, Team } from '@/types/database'
+import type { AuctionMember, AuctionState, Bid, MemberRole, Team } from '@/types/database'
 
 interface RoomContextValue {
   snapshot: LiveAuctionSnapshot
@@ -17,6 +17,8 @@ interface RoomContextValue {
   shuffledAllocations: ShuffledTeamAllocation[]
   shuffledAtVersion: number
   broadcastTeamShuffle: (allocations: ShuffledTeamAllocation[]) => Promise<void>
+  applyLiveUpdate?: (nextState: AuctionState, nextBid?: Bid) => void
+  refreshLiveDelta?: () => Promise<void>
   myMember: AuctionMember | null
   myRole: MemberRole | null
   myTeam: Team | null
@@ -45,6 +47,8 @@ export function AuctionRoomShell() {
     shuffledAllocations,
     shuffledAtVersion,
     broadcastTeamShuffle,
+    applyLiveUpdate,
+    refreshLiveDelta,
     resync,
   } = useLiveAuction(auctionId)
 
@@ -78,6 +82,8 @@ export function AuctionRoomShell() {
         shuffledAllocations,
         shuffledAtVersion,
         broadcastTeamShuffle,
+        applyLiveUpdate,
+        refreshLiveDelta,
         myMember,
         myRole,
         myTeam,

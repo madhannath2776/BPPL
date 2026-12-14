@@ -19,7 +19,7 @@ export function UnsoldResultOverlay({
 
   useEffect(() => {
     if (!visible || !player) return
-    const timer = window.setTimeout(onDone, reducedMotion ? 1200 : 2200)
+    const timer = window.setTimeout(onDone, reducedMotion ? 500 : 1100)
     return () => window.clearTimeout(timer)
   }, [visible, player, onDone, reducedMotion])
 

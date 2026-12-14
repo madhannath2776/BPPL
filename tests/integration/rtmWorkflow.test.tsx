@@ -4,14 +4,14 @@ import { LoadingProvider } from '@/contexts/LoadingContext'
 import { ToastProvider } from '@/contexts/ToastContext'
 import { LiveAuctionPage } from '@/pages/room/LiveAuctionPage'
 
-const mockRespondRtmOffer = vi.fn().mockResolvedValue({})
-const mockSubmitRtmCounterBid = vi.fn().mockResolvedValue({})
-const mockFinalizeRtmMatch = vi.fn().mockResolvedValue({})
+const mockPlaceBid = vi.fn()
+const mockApplyLiveUpdate = vi.fn()
+const mockRefreshLiveDelta = vi.fn().mockResolvedValue(undefined)
 const mockResync = vi.fn().mockResolvedValue(undefined)
 const mockUseAuctionRoom = vi.fn()
 
 vi.mock('@/services/auctionService', () => ({
-  placeBid: vi.fn(),
+  placeBid: (...args: unknown[]) => mockPlaceBid(...args),
   completeAuction: vi.fn(),
   confirmSold: vi.fn(),
   confirmUnsold: vi.fn(),
@@ -22,9 +22,6 @@ vi.mock('@/services/auctionService', () => ({
   resumeAuction: vi.fn(),
   startBidding: vi.fn(),
   undoLastAction: vi.fn(),
-  respondRtmOffer: (...args: unknown[]) => mockRespondRtmOffer(...args),
-  submitRtmCounterBid: (...args: unknown[]) => mockSubmitRtmCounterBid(...args),
-  finalizeRtmMatch: (...args: unknown[]) => mockFinalizeRtmMatch(...args),
 }))
 
 vi.mock('@/pages/room/AuctionRoomShell', () => ({
@@ -72,201 +69,150 @@ const basePlayer = {
   previous_team: 'Chennai Super Kings',
   active_status: 'active' as const,
   player_statistics: {},
+  created_by: null,
   created_at: '',
   updated_at: '',
 }
 
-function makeRoomContext(params: {
-  biddingStatus: 'rtm_offer' | 'rtm_counter' | 'rtm_match' | 'sold'
-  myTeam: typeof cskTeam | typeof miTeam | null
-  highestBid?: number
-  highestTeamId?: string
-  rtmTeamId?: string | null
-  rtmInitialBid?: number | null
-  cskPurse?: number
-}) {
-  const csk = { ...cskTeam, remaining_purse: params.cskPurse ?? cskTeam.remaining_purse }
-  return {
-    snapshot: {
-      auction: {
-        id: 'a1',
-        auction_name: 'TATA IPL 2027',
-        tournament_name: 'BPPL',
-        season: '2027',
-        description: null,
-        auction_date: null,
-        host_name: 'Admin',
-        created_by: 'u-admin',
-        room_code: 'ROOM27',
-        status: 'live',
-        visibility: 'private',
-        currency: 'INR',
-        max_teams: 15,
-        initial_purse: 1200000000,
-        minimum_increment: 1000000,
-        min_base_price: 3000000,
-        max_base_price: null,
-        bid_timer_seconds: 30,
-        timer_extension_seconds: 10,
-        timer_extension_threshold_seconds: 5,
-        squad_minimum: 0,
-        squad_maximum: 25,
-        overseas_limit: 8,
-        home_country: 'India',
-        retention_enabled: true,
-        max_retained_players: 4,
-        rtm_enabled: false,
-        allow_spectators: true,
-        allow_multiple_owners_per_team: false,
-        created_at: '',
-        started_at: '',
-        completed_at: null,
-      },
-      state: {
-        auction_id: 'a1',
-        current_player_id: 'p1',
-        current_auction_player_id: 'ap1',
-        highest_bid: params.highestBid ?? 100000000,
-        highest_team_id: params.highestTeamId ?? 't-mi',
-        highest_bidder_user_id: 'u-mi',
-        bidding_status: params.biddingStatus,
-        bid_started_at: new Date().toISOString(),
-        bid_ends_at: new Date().toISOString(),
-        rtm_team_id: params.rtmTeamId === undefined ? 't-csk' : params.rtmTeamId,
-        rtm_initial_bid: params.rtmInitialBid === undefined ? 100000000 : params.rtmInitialBid,
-        state_version: 5,
-        updated_at: new Date().toISOString(),
-      },
-      teams: [csk, miTeam],
-      members: [],
-      auctionPlayers: [
-        {
-          id: 'ap1',
-          auction_id: 'a1',
-          player_id: 'p1',
-          auction_status: params.biddingStatus === 'sold' ? 'sold' : 'bidding',
-          final_price: params.biddingStatus === 'sold' ? (params.highestBid ?? 100000000) : null,
-          winning_team_id: params.biddingStatus === 'sold' ? (params.highestTeamId ?? 't-csk') : null,
-          nomination_order: 1,
-          nominated_at: null,
-          completed_at: null,
-          player: basePlayer,
-        },
-      ],
-      recentBids: [],
-      recentEvents: [],
-      squads: [],
-      serverTimeOffsetMs: 0,
-    },
-    remainingSeconds: 0,
-    myRole: params.myTeam ? 'team_owner' : 'admin',
-    myTeam: params.myTeam,
-    isAdmin: params.myTeam === null,
-    resync: mockResync,
-    connectionStatus: 'connected',
-    presenceUsers: [],
-    shuffledAllocations: [],
-    shuffledAtVersion: 0,
-  }
-}
-
-function renderLivePage() {
-  return render(
-    <LoadingProvider>
-      <ToastProvider>
-        <LiveAuctionPage />
-      </ToastProvider>
-    </LoadingProvider>
-  )
-}
-
-describe('LiveAuctionPage Right To Match (RTM) Workflow', () => {
+describe('LiveAuctionPage Direct Bidding (No Live RTM, Always-Enabled 10L & Fast State Patch)', () => {
   beforeEach(() => {
     vi.clearAllMocks()
   })
 
-  it('offers RTM to previous team when another team wins and lets previous team accept or decline', async () => {
-    mockUseAuctionRoom.mockReturnValue(
-      makeRoomContext({ biddingStatus: 'rtm_offer', myTeam: cskTeam, highestBid: 100000000 })
+  it('does not render Right To Match UI in live auction, enables +₹10L even if room min is 25L, and applies bid without full resync', async () => {
+    const nextState = {
+      auction_id: 'a1',
+      current_player_id: 'p1',
+      current_auction_player_id: 'ap1',
+      highest_bid: 101000000,
+      highest_team_id: 't-mi',
+      highest_bidder_user_id: 'u-mi',
+      bidding_status: 'bidding' as const,
+      bid_started_at: new Date().toISOString(),
+      bid_ends_at: new Date(Date.now() + 25000).toISOString(),
+      state_version: 6,
+      updated_at: new Date().toISOString(),
+    }
+    const nextBid = {
+      id: 'b-new',
+      auction_id: 'a1',
+      auction_player_id: 'ap1',
+      team_id: 't-mi',
+      bidder_user_id: 'u-mi',
+      bid_amount: 101000000,
+      bid_sequence: 2,
+      created_at: new Date().toISOString(),
+    }
+    mockPlaceBid.mockResolvedValueOnce({ bid: nextBid, state: nextState, timer_extended: false })
+
+    mockUseAuctionRoom.mockReturnValue({
+      snapshot: {
+        auction: {
+          id: 'a1',
+          auction_name: 'TATA IPL 2027',
+          tournament_name: 'BPPL',
+          season: '2027',
+          description: null,
+          auction_date: null,
+          host_name: 'Admin',
+          created_by: 'u-admin',
+          room_code: 'ROOM27',
+          status: 'live',
+          visibility: 'private',
+          currency: 'INR',
+          max_teams: 15,
+          initial_purse: 1200000000,
+          minimum_increment: 2500000,
+          min_base_price: 3000000,
+          max_base_price: null,
+          bid_timer_seconds: 30,
+          timer_extension_seconds: 10,
+          timer_extension_threshold_seconds: 5,
+          squad_minimum: 0,
+          squad_maximum: 25,
+          overseas_limit: 8,
+          home_country: 'India',
+          retention_enabled: true,
+          max_retained_players: 4,
+          rtm_enabled: false,
+          allow_spectators: true,
+          allow_multiple_owners_per_team: false,
+          created_at: '',
+          started_at: '',
+          completed_at: null,
+        },
+        state: {
+          auction_id: 'a1',
+          current_player_id: 'p1',
+          current_auction_player_id: 'ap1',
+          highest_bid: 100000000,
+          highest_team_id: 't-csk',
+          highest_bidder_user_id: 'u-csk',
+          bidding_status: 'bidding',
+          bid_started_at: new Date().toISOString(),
+          bid_ends_at: new Date(Date.now() + 25000).toISOString(),
+          state_version: 5,
+          updated_at: new Date().toISOString(),
+        },
+        teams: [cskTeam, miTeam],
+        members: [],
+        auctionPlayers: [
+          {
+            id: 'ap1',
+            auction_id: 'a1',
+            player_id: 'p1',
+            auction_status: 'bidding',
+            final_price: null,
+            winning_team_id: null,
+            nomination_order: 1,
+            nominated_at: null,
+            completed_at: null,
+            player: basePlayer,
+          },
+        ],
+        recentBids: [],
+        recentEvents: [],
+        squads: [],
+        serverTimeOffsetMs: 0,
+      },
+      remainingSeconds: 20,
+      myRole: 'team_owner',
+      myTeam: miTeam,
+      isAdmin: false,
+      applyLiveUpdate: mockApplyLiveUpdate,
+      refreshLiveDelta: mockRefreshLiveDelta,
+      resync: mockResync,
+      connectionStatus: 'connected',
+      presenceUsers: [],
+      shuffledAllocations: [],
+      shuffledAtVersion: 0,
+    })
+
+    render(
+      <LoadingProvider>
+        <ToastProvider>
+          <LiveAuctionPage />
+        </ToastProvider>
+      </LoadingProvider>
     )
-    renderLivePage()
 
-    expect(screen.getByText(/RIGHT TO MATCH \(RTM\)/i)).toBeInTheDocument()
-    const acceptBtn = screen.getByRole('button', { name: /Accept RTM/i })
-    const declineBtn = screen.getByRole('button', { name: /Decline RTM/i })
+    // No Right To Match option in live auction
+    expect(screen.queryByText(/RIGHT TO MATCH \(RTM\)/i)).not.toBeInTheDocument()
 
-    fireEvent.click(acceptBtn)
-    await waitFor(() => {
-      expect(mockRespondRtmOffer).toHaveBeenCalledWith('a1', true)
-    })
+    // +₹10 Lakhs is enabled even if minimum_increment is 25L
+    const inc10L = screen.getByRole('button', { name: '+₹10 Lakhs' })
+    const inc25L = screen.getByRole('button', { name: '+₹25 Lakhs' })
+    expect(inc10L).toBeEnabled()
+    expect(inc25L).toBeEnabled()
 
-    fireEvent.click(declineBtn)
-    await waitFor(() => {
-      expect(mockRespondRtmOffer).toHaveBeenCalledWith('a1', false)
-    })
-  })
-
-  it('allows highest bidder one final bid increase or keep bid when RTM is accepted', async () => {
-    mockUseAuctionRoom.mockReturnValue(
-      makeRoomContext({ biddingStatus: 'rtm_counter', myTeam: miTeam, highestBid: 100000000 })
-    )
-    renderLivePage()
-
-    fireEvent.click(screen.getByRole('button', { name: '+₹25 Lakhs' }))
-
-    const raiseBtn = screen.getByRole('button', { name: /Raise to/i })
-    fireEvent.click(raiseBtn)
+    const bidBtn = screen.getByRole('button', { name: /Place Bid.*₹10\.10 Cr/i })
+    expect(bidBtn).toBeEnabled()
+    fireEvent.click(bidBtn)
 
     await waitFor(() => {
-      expect(mockSubmitRtmCounterBid).toHaveBeenCalledWith('a1', 102500000)
+      expect(mockPlaceBid).toHaveBeenCalledWith('a1', 'ap1', 101000000)
+      expect(mockApplyLiveUpdate).toHaveBeenCalledWith(nextState, nextBid)
+      expect(mockResync).not.toHaveBeenCalled()
     })
-
-    const keepBtn = screen.getByRole('button', { name: /Keep/i })
-    fireEvent.click(keepBtn)
-    await waitFor(() => {
-      expect(mockSubmitRtmCounterBid).toHaveBeenCalledWith('a1', null)
-    })
-  })
-
-  it('allows previous team to match revised bid or decline so highest bidder keeps the player', async () => {
-    mockUseAuctionRoom.mockReturnValue(
-      makeRoomContext({
-        biddingStatus: 'rtm_match',
-        myTeam: cskTeam,
-        highestBid: 110000000,
-        rtmInitialBid: 100000000,
-      })
-    )
-    renderLivePage()
-
-    const matchBtn = screen.getByRole('button', { name: /Match .* \(RTM\)/i })
-    const declineBtn = screen.getByRole('button', { name: /Decline/i })
-
-    fireEvent.click(matchBtn)
-    await waitFor(() => {
-      expect(mockFinalizeRtmMatch).toHaveBeenCalledWith('a1', true)
-    })
-
-    fireEvent.click(declineBtn)
-    await waitFor(() => {
-      expect(mockFinalizeRtmMatch).toHaveBeenCalledWith('a1', false)
-    })
-  })
-
-  it('disables RTM match when previous team lacks sufficient purse for revised bid while allowing decline', () => {
-    mockUseAuctionRoom.mockReturnValue(
-      makeRoomContext({
-        biddingStatus: 'rtm_match',
-        myTeam: cskTeam,
-        highestBid: 110000000,
-        cskPurse: 50000000,
-      })
-    )
-    renderLivePage()
-
-    const matchBtn = screen.getByRole('button', { name: /Match .* \(RTM\)/i })
-    const declineBtn = screen.getByRole('button', { name: /Decline/i })
-    expect(matchBtn).toBeDisabled()
-    expect(declineBtn).toBeEnabled()
   })
 })

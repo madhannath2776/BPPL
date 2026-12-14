@@ -41,7 +41,7 @@ export function WebsiteIntroOverlay({
             onComplete()
           }
         },
-        reducedMotion ? 800 : 3400
+        reducedMotion ? 400 : 1200
       )
     })
 
@@ -66,7 +66,7 @@ export function WebsiteIntroOverlay({
           onComplete()
         }
       },
-      reducedMotion ? 500 : 1800
+      reducedMotion ? 250 : 600
     )
   }
 
@@ -77,7 +77,7 @@ export function WebsiteIntroOverlay({
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          transition={{ duration: 0.6, ease: 'easeInOut' }}
+          transition={{ duration: 0.3, ease: 'easeInOut' }}
           className="fixed inset-0 z-[100] flex flex-col items-center justify-center overflow-hidden bg-black px-6 text-center"
         >
           {/* Stadium golden spotlight backdrop */}
@@ -146,7 +146,7 @@ export function WebsiteIntroOverlay({
                   <motion.div
                     initial={{ width: '0%' }}
                     animate={{ width: '100%' }}
-                    transition={{ duration: reducedMotion ? 0.5 : clickedEnter ? 1.7 : 3.3, ease: 'easeInOut' }}
+                    transition={{ duration: reducedMotion ? 0.25 : clickedEnter ? 0.55 : 1.15, ease: 'easeInOut' }}
                     className="h-full bg-gradient-to-r from-gold-500 via-amber-300 to-gold-400"
                   />
                 </div>

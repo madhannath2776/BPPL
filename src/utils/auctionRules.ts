@@ -68,20 +68,18 @@ export function getRetentionProgress(
 }
 
 export function getNextBidOptions(
-  auction: Auction,
+  _auction: Auction,
   state: AuctionState,
   currentPlayer: AuctionPlayer | null
 ): number[] {
   if (!currentPlayer?.player) return []
   const basePrice = currentPlayer.player.base_price
-  const minInc = normalizeAllowedIncrement(auction.minimum_increment)
-  const availableIncrements = ALLOWED_BID_INCREMENTS.filter((inc) => inc >= minInc)
 
   if (state.highest_bid === null || state.highest_team_id === null) {
-    return availableIncrements.map((inc) => basePrice + (inc - minInc))
+    return ALLOWED_BID_INCREMENTS.map((inc) => basePrice + (inc - 1_000_000))
   }
 
-  return availableIncrements.map((inc) => state.highest_bid! + inc)
+  return ALLOWED_BID_INCREMENTS.map((inc) => state.highest_bid! + inc)
 }
 
 export function validateClientBidEligibility(params: {
@@ -109,9 +107,8 @@ export function validateClientBidEligibility(params: {
   const teamSquad = squads.filter((s) => s.team_id === team.id)
   const squadLimit = Math.min(team.squad_limit, auction.squad_maximum)
   const basePrice = currentPlayer?.player?.base_price ?? 0
-  const minInc = normalizeAllowedIncrement(auction.minimum_increment)
   const isOpening = state.highest_bid === null || state.highest_team_id === null
-  const nextMinimumBid = isOpening ? basePrice : (state.highest_bid ?? 0) + minInc
+  const nextMinimumBid = isOpening ? basePrice : (state.highest_bid ?? 0) + 1_000_000
 
   if (auction.status !== 'live') {
     return {

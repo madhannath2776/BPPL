@@ -19,20 +19,15 @@ import {
   completeAuction,
   confirmSold,
   confirmUnsold,
-  finalizeRtmMatch,
   nominatePlayer,
   nominateRandomPlayer,
   pauseAuction,
   placeBid,
   resolveExpiredRound,
-  respondRtmOffer,
   resumeAuction,
   startBidding,
-  submitRtmCounterBid,
   undoLastAction,
 } from '@/services/auctionService'
-import { RtmPanel } from '@/components/auction/RtmPanel'
-import { useLoading } from '@/contexts/LoadingContext'
 import { useToast } from '@/contexts/ToastContext'
 import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
@@ -45,7 +40,6 @@ import {
   ALLOWED_BID_INCREMENTS,
   getCountryBadge,
   getRetentionProgress,
-  normalizeAllowedIncrement,
   validateClientBidEligibility,
   type AllowedBidIncrement,
 } from '@/utils/auctionRules'
@@ -55,10 +49,9 @@ import { UnsoldResultOverlay } from '@/animations/UnsoldResultOverlay'
 import { PlayerVisual } from '@/components/auction/PlayerVisual'
 
 export function LiveAuctionPage() {
-  const { snapshot, remainingSeconds, myRole, myTeam, isAdmin, resync } =
+  const { snapshot, remainingSeconds, myRole, myTeam, isAdmin, applyLiveUpdate, refreshLiveDelta, resync } =
     useAuctionRoom()
   const { notify } = useToast()
-  const { runWithLoading } = useLoading()
   const navigate = useSafeNavigate()
 
   const { auction, state, teams = [], members = [], auctionPlayers = [], squads = [], recentBids = [] } = snapshot
@@ -69,11 +62,22 @@ export function LiveAuctionPage() {
   const [roleFilter, setRoleFilter] = useState('all')
   const [statusFilter, setStatusFilter] = useState('available')
   const [busyAction, setBusyAction] = useState<string | null>(null)
-  const [selectedIncrement, setSelectedIncrement] = useState<AllowedBidIncrement>(
-    normalizeAllowedIncrement(auction.minimum_increment)
-  )
+  const [selectedIncrement, setSelectedIncrement] = useState<AllowedBidIncrement>(1_000_000)
   const [personalMaxLimit, setPersonalMaxLimit] = useState<string>('')
   const expiredVersionRef = useRef<number>(0)
+
+  const syncFast = useCallback(() => {
+    if (refreshLiveDelta) return refreshLiveDelta()
+    return resync()
+  }, [refreshLiveDelta, resync])
+
+  const squadCountByTeam = useMemo(() => {
+    const map = new Map<string, number>()
+    for (const s of squads) {
+      map.set(s.team_id, (map.get(s.team_id) ?? 0) + 1)
+    }
+    return map
+  }, [squads])
 
   const retentionProgress = useMemo(
     () => getRetentionProgress(auction, teams, members, squads),
@@ -87,12 +91,6 @@ export function LiveAuctionPage() {
     () => auctionPlayers.filter((ap) => ap.auction_status === 'available').length,
     [auctionPlayers]
   )
-
-  // Keep player increment locked to allowed options (>= room minimum increment)
-  useEffect(() => {
-    const roomMin = normalizeAllowedIncrement(auction.minimum_increment)
-    setSelectedIncrement((prev) => (prev < roomMin ? roomMin : prev))
-  }, [auction.minimum_increment])
 
   // Reset per-player personal bid limit when a new player is nominated
   useEffect(() => {
@@ -126,11 +124,6 @@ export function LiveAuctionPage() {
         : [],
     [recentBids, state.current_auction_player_id]
   )
-  const rtmTeam = useMemo(
-    () => teams.find((t) => t.id === state.rtm_team_id) ?? null,
-    [teams, state.rtm_team_id]
-  )
-  const isRtmStage = ['rtm_offer', 'rtm_counter', 'rtm_match'].includes(state.bidding_status)
 
   useEffect(() => {
     if (
@@ -166,7 +159,7 @@ export function LiveAuctionPage() {
       try {
         const res = await resolveExpiredRound(auction.id)
         if (res.resolved) {
-          await resync()
+          void syncFast()
         }
       } catch {
         // Another connected client or admin may have settled this round concurrently
@@ -181,31 +174,37 @@ export function LiveAuctionPage() {
     state.bid_ends_at,
     state.state_version,
     snapshot.serverTimeOffsetMs,
-    resync,
+    syncFast,
   ])
 
   const hideReveal = useCallback(() => {
     setShowReveal(false)
     if (isAdmin && autoRoundFlow && auction.status === 'live' && state.bidding_status === 'nominated') {
-      void startBidding(auction.id).then(() => resync()).catch(() => {})
+      void startBidding(auction.id)
+        .then((nextState) => applyLiveUpdate?.(nextState))
+        .catch(() => {})
     }
-  }, [isAdmin, autoRoundFlow, auction.id, auction.status, state.bidding_status, resync])
+  }, [isAdmin, autoRoundFlow, auction.id, auction.status, state.bidding_status, applyLiveUpdate])
 
   const hideSold = useCallback(() => {
     setShowSold(false)
     const hasAvailable = auctionPlayers.some((ap) => ap.auction_status === 'available')
     if (isAdmin && autoRoundFlow && auction.status === 'live' && hasAvailable) {
-      void nominateRandomPlayer(auction.id).then(() => resync()).catch(() => {})
+      void nominateRandomPlayer(auction.id)
+        .then((nextState) => applyLiveUpdate?.(nextState))
+        .catch(() => {})
     }
-  }, [isAdmin, autoRoundFlow, auction.id, auction.status, auctionPlayers, resync])
+  }, [isAdmin, autoRoundFlow, auction.id, auction.status, auctionPlayers, applyLiveUpdate])
 
   const hideUnsold = useCallback(() => {
     setShowUnsold(false)
     const hasAvailable = auctionPlayers.some((ap) => ap.auction_status === 'available')
     if (isAdmin && autoRoundFlow && auction.status === 'live' && hasAvailable) {
-      void nominateRandomPlayer(auction.id).then(() => resync()).catch(() => {})
+      void nominateRandomPlayer(auction.id)
+        .then((nextState) => applyLiveUpdate?.(nextState))
+        .catch(() => {})
     }
-  }, [isAdmin, autoRoundFlow, auction.id, auction.status, auctionPlayers, resync])
+  }, [isAdmin, autoRoundFlow, auction.id, auction.status, auctionPlayers, applyLiveUpdate])
 
   const filteredCatalogue = useMemo(() => {
     const q = searchQuery.trim().toLowerCase()
@@ -221,13 +220,21 @@ export function LiveAuctionPage() {
     })
   }, [auctionPlayers, searchQuery, roleFilter, statusFilter])
 
-  const runAdminAction = async (key: string, fn: () => Promise<unknown>, successMsg: string) => {
+  const runAdminAction = async (
+    key: string,
+    fn: () => Promise<unknown>,
+    successMsg: string,
+    needsDeltaRefresh = false
+  ) => {
     setBusyAction(key)
     try {
-      await runWithLoading('Processing auction action...', async () => {
-        await fn()
-        await resync()
-      })
+      const result = await fn()
+      if (result && typeof result === 'object' && 'state_version' in result && applyLiveUpdate) {
+        applyLiveUpdate(result as typeof state)
+      }
+      if (needsDeltaRefresh) {
+        void syncFast()
+      }
       notify({ title: successMsg, variant: 'success' })
     } catch (err) {
       notify({
@@ -245,80 +252,20 @@ export function LiveAuctionPage() {
     setBusyAction(`bid-${amount}`)
     try {
       const res = await placeBid(auction.id, currentAp.id, amount)
+      applyLiveUpdate?.(res.state, res.bid)
+      if (!applyLiveUpdate) {
+        await resync()
+      }
       if (res.timer_extended) {
         notify({ title: 'Bid accepted · Timer extended!', variant: 'info' })
       }
-      await resync()
     } catch (err) {
       notify({
         title: 'Bid rejected',
         description: err instanceof Error ? err.message : 'Unable to place bid',
         variant: 'error',
       })
-      await resync()
-    } finally {
-      setBusyAction(null)
-    }
-  }
-
-  const handleRespondRtmOffer = async (accept: boolean) => {
-    setBusyAction(accept ? 'rtm-accept' : 'rtm-decline')
-    try {
-      await respondRtmOffer(auction.id, accept)
-      await resync()
-      notify({
-        title: accept ? 'RTM Accepted — Highest bidder gets one final raise' : 'RTM Declined — Sold to highest bidder',
-        variant: accept ? 'info' : 'success',
-      })
-    } catch (err) {
-      notify({
-        title: 'RTM response failed',
-        description: err instanceof Error ? err.message : 'Unable to process RTM decision',
-        variant: 'error',
-      })
-      await resync()
-    } finally {
-      setBusyAction(null)
-    }
-  }
-
-  const handleSubmitRtmCounter = async (newBid: number | null) => {
-    setBusyAction(newBid === null ? 'rtm-pass' : 'rtm-counter')
-    try {
-      await submitRtmCounterBid(auction.id, newBid)
-      await resync()
-      notify({
-        title: newBid === null ? 'Bid kept — Previous team can now match' : 'Final bid increase submitted',
-        variant: 'info',
-      })
-    } catch (err) {
-      notify({
-        title: 'Counter-bid failed',
-        description: err instanceof Error ? err.message : 'Unable to submit counter-bid',
-        variant: 'error',
-      })
-      await resync()
-    } finally {
-      setBusyAction(null)
-    }
-  }
-
-  const handleFinalizeRtmMatch = async (match: boolean) => {
-    setBusyAction(match ? 'rtm-match-yes' : 'rtm-match-no')
-    try {
-      await finalizeRtmMatch(auction.id, match)
-      await resync()
-      notify({
-        title: match ? 'RTM Matched — Player returns to previous team!' : 'RTM Declined — Sold to highest bidder',
-        variant: 'success',
-      })
-    } catch (err) {
-      notify({
-        title: 'RTM decision failed',
-        description: err instanceof Error ? err.message : 'Unable to finalize RTM match',
-        variant: 'error',
-      })
-      await resync()
+      void syncFast()
     } finally {
       setBusyAction(null)
     }
@@ -346,7 +293,6 @@ export function LiveAuctionPage() {
         finalPrice={state.highest_bid}
         currency={auction.currency}
         showCheerDancers={isWinningSoldTeam}
-        isRtm={Boolean(state.rtm_team_id && state.highest_team_id && state.rtm_team_id === state.highest_team_id)}
         onDone={hideSold}
       />
       <UnsoldResultOverlay
@@ -398,7 +344,7 @@ export function LiveAuctionPage() {
                   }
                   disabled={
                     auction.status !== 'live' ||
-                    ['nominated', 'bidding', 'paused', 'rtm_offer', 'rtm_counter', 'rtm_match'].includes(state.bidding_status)
+                    ['nominated', 'bidding', 'paused'].includes(state.bidding_status)
                   }
                 >
                   <Dices className="h-4 w-4" />
@@ -412,7 +358,7 @@ export function LiveAuctionPage() {
                   onClick={() => setNominationModalOpen(true)}
                   disabled={
                     auction.status !== 'live' ||
-                    ['nominated', 'bidding', 'paused', 'rtm_offer', 'rtm_counter', 'rtm_match'].includes(state.bidding_status)
+                    ['nominated', 'bidding', 'paused'].includes(state.bidding_status)
                   }
                 >
                   <UserPlus className="h-4 w-4" />
@@ -481,7 +427,7 @@ export function LiveAuctionPage() {
                     soundEffect="admin"
                     loading={busyAction === 'sold'}
                     onClick={() =>
-                      void runAdminAction('sold', () => confirmSold(auction.id), 'Player marked SOLD')
+                      void runAdminAction('sold', () => confirmSold(auction.id), 'Player marked SOLD', true)
                     }
                   >
                     <CheckCircle2 className="h-4 w-4" />
@@ -496,7 +442,7 @@ export function LiveAuctionPage() {
                     soundEffect="admin"
                     loading={busyAction === 'unsold'}
                     onClick={() =>
-                      void runAdminAction('unsold', () => confirmUnsold(auction.id), 'Player marked UNSOLD')
+                      void runAdminAction('unsold', () => confirmUnsold(auction.id), 'Player marked UNSOLD', true)
                     }
                   >
                     <XCircle className="h-4 w-4" />
@@ -512,7 +458,7 @@ export function LiveAuctionPage() {
                   soundEffect="admin"
                   loading={busyAction === 'undo'}
                   onClick={() =>
-                    void runAdminAction('undo', () => undoLastAction(auction.id), 'Last action undone')
+                    void runAdminAction('undo', () => undoLastAction(auction.id), 'Last action undone', true)
                   }
                 >
                   <RotateCcw className="h-4 w-4" />
@@ -525,7 +471,7 @@ export function LiveAuctionPage() {
                     soundEffect="admin"
                     loading={busyAction === 'complete'}
                     onClick={() =>
-                      void runAdminAction('complete', () => completeAuction(auction.id), 'Auction completed')
+                      void runAdminAction('complete', () => completeAuction(auction.id), 'Auction completed', true)
                     }
                   >
                     End Auction
@@ -700,24 +646,9 @@ export function LiveAuctionPage() {
               </div>
             </div>
 
-            {/* Participant Bid Console OR Live RTM Console */}
+            {/* Participant Bid Console */}
             <div className="space-y-3">
-              {isRtmStage ? (
-                <RtmPanel
-                  auction={auction}
-                  state={state}
-                  currentPlayer={currentPlayer}
-                  highestTeam={highestTeam}
-                  rtmTeam={rtmTeam}
-                  myTeam={myTeam}
-                  isAdmin={isAdmin}
-                  squads={squads}
-                  busyAction={busyAction}
-                  onRespondOffer={handleRespondRtmOffer}
-                  onSubmitCounterBid={handleSubmitRtmCounter}
-                  onFinalizeMatch={handleFinalizeRtmMatch}
-                />
-              ) : myTeam ? (
+              {myTeam ? (
                 <>
                   <div className="flex items-center justify-between rounded-xl border border-stadium-border bg-stadium-deep/80 px-3.5 py-2 text-xs">
                     <span className="text-slate-300">
@@ -729,10 +660,8 @@ export function LiveAuctionPage() {
                   </div>
 
                   {(() => {
-                    const minAllowed = normalizeAllowedIncrement(auction.minimum_increment)
-                    const effectiveIncrement =
-                      selectedIncrement < minAllowed ? minAllowed : selectedIncrement
-                    const extraAboveMin = Math.max(0, effectiveIncrement - minAllowed)
+                    const effectiveIncrement = selectedIncrement
+                    const extraAboveMin = Math.max(0, effectiveIncrement - 1_000_000)
                     const nextAmount = currentPlayer
                       ? state.highest_bid === null || state.highest_team_id === null
                         ? currentPlayer.base_price + extraAboveMin
@@ -768,28 +697,20 @@ export function LiveAuctionPage() {
                         <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 rounded-2xl border border-stadium-border bg-stadium-deep/80 p-3">
                           <div className="space-y-1.5">
                             <span className="block text-xs font-medium text-slate-300">
-                              Bid Increment (₹10 L / ₹25 L Only)
+                              Bid Increment (₹10 L / ₹25 L)
                             </span>
                             <div className="grid grid-cols-2 gap-2">
                               {ALLOWED_BID_INCREMENTS.map((incVal) => {
-                                const disabledOption = incVal < minAllowed
                                 const isSelected = effectiveIncrement === incVal
                                 const label = incVal === 1_000_000 ? '+₹10 Lakhs' : '+₹25 Lakhs'
                                 return (
                                   <button
                                     key={incVal}
                                     type="button"
-                                    disabled={disabledOption}
                                     onClick={() => setSelectedIncrement(incVal)}
-                                    title={
-                                      disabledOption
-                                        ? `Auction minimum increment is ₹25 Lakhs`
-                                        : `Bid using ${label} increment`
-                                    }
+                                    title={`Bid using ${label} increment`}
                                     className={`rounded-xl border px-3 py-2 text-xs font-bold transition-colors ${
-                                      disabledOption
-                                        ? 'cursor-not-allowed border-stadium-border/50 bg-stadium-charcoal/40 text-slate-500'
-                                        : isSelected
+                                      isSelected
                                         ? 'border-gold-400 bg-gold-500/20 text-gold-300'
                                         : 'border-stadium-border bg-stadium-charcoal/70 text-slate-200 hover:border-gold-400/50'
                                     }`}
@@ -947,7 +868,7 @@ export function LiveAuctionPage() {
 
             <div className="space-y-2 max-h-[460px] overflow-y-auto pr-1">
               {teams.map((t) => {
-                const count = squads.filter((s) => s.team_id === t.id).length
+                const count = squadCountByTeam.get(t.id) ?? 0
                 const isHighest = t.id === state.highest_team_id
                 return (
                   <div
@@ -1034,7 +955,7 @@ export function LiveAuctionPage() {
                 No matching players found.
               </div>
             ) : (
-              filteredCatalogue.map((ap) => (
+              filteredCatalogue.slice(0, 60).map((ap) => (
                 <div
                   key={ap.id}
                   className="flex flex-col gap-3 rounded-2xl border border-stadium-border bg-stadium-deep/80 p-3 sm:flex-row sm:items-center sm:justify-between"

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { RealtimeChannel } from '@supabase/supabase-js'
 import { getSupabaseClient } from '@/lib/supabase'
-import { fetchAuctionSnapshot, type ShuffledTeamAllocation } from '@/services/auctionService'
+import { fetchAuctionSnapshot, fetchLiveDelta, type ShuffledTeamAllocation } from '@/services/auctionService'
 import type { ConnectionStatus, LiveAuctionSnapshot, PresenceParticipant } from '@/types/auction'
 import type {
   Auction,
@@ -10,6 +10,7 @@ import type {
   AuctionPlayer,
   AuctionState,
   Bid,
+  Player,
   Team,
   TeamSquadEntry,
 } from '@/types/database'
@@ -31,11 +32,17 @@ export function useLiveAuction(auctionId: string | undefined) {
   const maxEventSeqRef = useRef<number>(0)
   const hasConnectedOnceRef = useRef<boolean>(false)
   const channelRef = useRef<RealtimeChannel | null>(null)
+  const playerByIdRef = useRef<Map<string, Player>>(new Map())
 
   const loadSnapshot = useCallback(async () => {
     if (!auctionId) return
     try {
       const data = await fetchAuctionSnapshot(auctionId)
+      const pMap = new Map<string, Player>()
+      for (const ap of data.auctionPlayers) {
+        if (ap.player) pMap.set(ap.player.id, ap.player)
+      }
+      playerByIdRef.current = pMap
       stateVersionRef.current = data.state.state_version
       maxEventSeqRef.current = data.recentEvents.reduce(
         (max, ev) => Math.max(max, ev.sequence_number),
@@ -49,6 +56,112 @@ export function useLiveAuction(auctionId: string | undefined) {
       setLoading(false)
     }
   }, [auctionId])
+
+  const applyLiveUpdate = useCallback((nextState: AuctionState, nextBid?: Bid) => {
+    if (nextState.state_version > stateVersionRef.current) {
+      stateVersionRef.current = nextState.state_version
+    }
+    setSnapshot((prev) => {
+      if (!prev) return prev
+      const stateToUse =
+        nextState.state_version >= prev.state.state_version ? nextState : prev.state
+
+      let auctionPlayers = prev.auctionPlayers
+      if (stateToUse.current_auction_player_id) {
+        const mappedStatus =
+          stateToUse.bidding_status === 'nominated'
+            ? 'nominated'
+            : stateToUse.bidding_status === 'bidding'
+            ? 'bidding'
+            : stateToUse.bidding_status === 'sold'
+            ? 'sold'
+            : stateToUse.bidding_status === 'unsold'
+            ? 'unsold'
+            : null
+        if (mappedStatus) {
+          const winTeam =
+            mappedStatus === 'sold' && stateToUse.highest_team_id
+              ? prev.teams.find((t) => t.id === stateToUse.highest_team_id) ?? null
+              : null
+          auctionPlayers = prev.auctionPlayers.map((ap) =>
+            ap.id === stateToUse.current_auction_player_id
+              ? {
+                  ...ap,
+                  auction_status: mappedStatus,
+                  final_price: mappedStatus === 'sold' ? stateToUse.highest_bid : ap.final_price,
+                  winning_team_id: mappedStatus === 'sold' ? stateToUse.highest_team_id : ap.winning_team_id,
+                  winning_team: mappedStatus === 'sold' ? winTeam : ap.winning_team,
+                }
+              : ap
+          )
+        }
+      }
+
+      let recentBids = prev.recentBids
+      if (nextBid && !prev.recentBids.some((b) => b.id === nextBid.id)) {
+        const team = prev.teams.find((t) => t.id === nextBid.team_id) ?? null
+        recentBids = [{ ...nextBid, team }, ...prev.recentBids].slice(0, 25)
+      }
+
+      return {
+        ...prev,
+        state: stateToUse,
+        auctionPlayers,
+        recentBids,
+      }
+    })
+  }, [])
+
+  const refreshLiveDelta = useCallback(async () => {
+    if (!auctionId) return
+    try {
+      const delta = await fetchLiveDelta(auctionId)
+      if (delta.state.state_version > stateVersionRef.current) {
+        stateVersionRef.current = delta.state.state_version
+      }
+      setSnapshot((prev) => {
+        if (!prev) return prev
+        const teamById = new Map(delta.teams.map((t) => [t.id, t]))
+        const hydratedSquads = delta.squads.map((s) => ({
+          ...s,
+          player: playerByIdRef.current.get(s.player_id),
+          team: teamById.get(s.team_id),
+        }))
+        const soldByAp = new Map(hydratedSquads.map((s) => [s.auction_player_id, s]))
+        const auctionPlayers = prev.auctionPlayers.map((ap) => {
+          const sq = soldByAp.get(ap.id)
+          if (sq) {
+            return {
+              ...ap,
+              auction_status: 'sold' as const,
+              final_price: sq.purchase_price,
+              winning_team_id: sq.team_id,
+              winning_team: teamById.get(sq.team_id) ?? null,
+            }
+          }
+          if (ap.id === delta.state.current_auction_player_id) {
+            const st = delta.state.bidding_status
+            if (st === 'nominated' || st === 'bidding' || st === 'unsold') {
+              return { ...ap, auction_status: st }
+            }
+          }
+          return ap
+        })
+
+        return {
+          ...prev,
+          auction: delta.auction,
+          state: delta.state.state_version >= prev.state.state_version ? delta.state : prev.state,
+          teams: delta.teams,
+          squads: hydratedSquads,
+          auctionPlayers,
+        }
+      })
+    } catch {
+      // Fallback to full snapshot on delta error
+      await loadSnapshot()
+    }
+  }, [auctionId, loadSnapshot])
 
   useEffect(() => {
     setLoading(true)
@@ -76,10 +189,11 @@ export function useLiveAuction(auctionId: string | undefined) {
     }
 
     const updateTimer = () => {
-      setRemainingSeconds(computeRemainingSeconds(endsAt, offset))
+      const next = computeRemainingSeconds(endsAt, offset)
+      setRemainingSeconds((prev) => (prev === next ? prev : next))
     }
     updateTimer()
-    const timer = window.setInterval(updateTimer, 250)
+    const timer = window.setInterval(updateTimer, 500)
     return () => window.clearInterval(timer)
   }, [snapshot?.state.bid_ends_at, snapshot?.state.bidding_status, snapshot?.serverTimeOffsetMs])
 
@@ -326,6 +440,8 @@ export function useLiveAuction(auctionId: string | undefined) {
     shuffledAllocations,
     shuffledAtVersion,
     broadcastTeamShuffle,
+    applyLiveUpdate,
+    refreshLiveDelta,
     resync: loadSnapshot,
   }
 }

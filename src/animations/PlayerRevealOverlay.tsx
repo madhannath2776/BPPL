@@ -20,7 +20,7 @@ export function PlayerRevealOverlay({
 
   useEffect(() => {
     if (!visible || !player) return
-    const doneTimer = window.setTimeout(onComplete, reducedMotion ? 900 : 2800)
+    const doneTimer = window.setTimeout(onComplete, reducedMotion ? 450 : 1200)
     return () => {
       window.clearTimeout(doneTimer)
     }
@@ -68,9 +68,9 @@ export function PlayerRevealOverlay({
 
           {/* Player Card Reveal */}
           <motion.div
-            initial={{ opacity: 0, scale: 0.85, y: 24 }}
+            initial={{ opacity: 0, scale: 0.9, y: 16 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
-            transition={{ delay: reducedMotion ? 0 : 0.75, duration: 0.45, type: 'spring' }}
+            transition={{ delay: reducedMotion ? 0 : 0.25, duration: 0.3, type: 'spring' }}
             className="relative mx-4 w-full max-w-lg rounded-3xl border border-gold-400/50 bg-gradient-to-b from-stadium-surface to-stadium-navy p-6 text-center shadow-gold-glow"
           >
             <p className="text-xs font-bold uppercase tracking-[0.3em] text-gold-400">Player Nomination Reveal</p>
