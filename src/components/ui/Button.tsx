@@ -1,6 +1,7 @@
 import * as React from 'react'
 import { cva, type VariantProps } from 'class-variance-authority'
 import { cn } from '@/utils/cn'
+import type { SfxType } from '@/utils/audio'
 
 const buttonVariants = cva(
   'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-xl text-sm font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-400 focus-visible:ring-offset-2 focus-visible:ring-offset-stadium-navy disabled:pointer-events-none disabled:opacity-45',
@@ -36,14 +37,16 @@ export interface ButtonProps
   extends React.ButtonHTMLAttributes<HTMLButtonElement>,
     VariantProps<typeof buttonVariants> {
   loading?: boolean
+  soundEffect?: SfxType | 'none'
 }
 
 export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
-  ({ className, variant, size, loading, children, disabled, ...props }, ref) => (
+  ({ className, variant, size, loading, soundEffect, children, disabled, ...props }, ref) => (
     <button
       ref={ref}
       disabled={disabled || loading}
       aria-busy={loading || undefined}
+      data-sfx={soundEffect}
       className={cn(buttonVariants({ variant, size }), className)}
       {...props}
     >

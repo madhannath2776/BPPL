@@ -129,6 +129,7 @@ export function WebsiteIntroOverlay({
                 <Button
                   size="lg"
                   variant="primary"
+                  soundEffect="confirm"
                   onClick={() => void handleEnterAuction()}
                   className="px-8 py-4 text-base font-bold tracking-wider uppercase shadow-gold-glow"
                 >

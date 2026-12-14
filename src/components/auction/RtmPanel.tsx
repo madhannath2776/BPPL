@@ -154,6 +154,7 @@ export function RtmPanel({
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               <Button
                 variant="pitch"
+                soundEffect="rtm_accept"
                 loading={busyAction === 'rtm-accept'}
                 disabled={busyAction !== null || !rtmMatchCheck.allowed}
                 onClick={() => void onRespondOffer(true)}
@@ -164,6 +165,7 @@ export function RtmPanel({
               </Button>
               <Button
                 variant="danger"
+                soundEffect="rtm_reject"
                 loading={busyAction === 'rtm-decline'}
                 disabled={busyAction !== null}
                 onClick={() => void onRespondOffer(false)}
@@ -180,6 +182,7 @@ export function RtmPanel({
                   <Button
                     size="sm"
                     variant="secondary"
+                    soundEffect="rtm_reject"
                     loading={busyAction === 'rtm-decline'}
                     disabled={busyAction !== null}
                     onClick={() => void onRespondOffer(false)}
@@ -245,6 +248,7 @@ export function RtmPanel({
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 <Button
                   variant="primary"
+                  soundEffect="bid"
                   loading={busyAction === 'rtm-counter'}
                   disabled={busyAction !== null || counterBelowMin || !counterCheck.allowed}
                   onClick={() => void onSubmitCounterBid(counterBid)}
@@ -254,6 +258,7 @@ export function RtmPanel({
                 </Button>
                 <Button
                   variant="secondary"
+                  soundEffect="rtm_reject"
                   loading={busyAction === 'rtm-pass'}
                   disabled={busyAction !== null}
                   onClick={() => void onSubmitCounterBid(null)}
@@ -271,6 +276,7 @@ export function RtmPanel({
                   <Button
                     size="sm"
                     variant="secondary"
+                    soundEffect="rtm_reject"
                     loading={busyAction === 'rtm-pass'}
                     disabled={busyAction !== null}
                     onClick={() => void onSubmitCounterBid(null)}
@@ -317,6 +323,7 @@ export function RtmPanel({
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 <Button
                   variant="pitch"
+                  soundEffect="rtm_accept"
                   loading={busyAction === 'rtm-match-yes'}
                   disabled={busyAction !== null || !rtmMatchCheck.allowed}
                   onClick={() => void onFinalizeMatch(true)}
@@ -326,6 +333,7 @@ export function RtmPanel({
                 </Button>
                 <Button
                   variant="danger"
+                  soundEffect="rtm_reject"
                   loading={busyAction === 'rtm-match-no'}
                   disabled={busyAction !== null}
                   onClick={() => void onFinalizeMatch(false)}
@@ -344,6 +352,7 @@ export function RtmPanel({
                   <Button
                     size="sm"
                     variant="secondary"
+                    soundEffect="rtm_reject"
                     loading={busyAction === 'rtm-match-no'}
                     disabled={busyAction !== null}
                     onClick={() => void onFinalizeMatch(false)}

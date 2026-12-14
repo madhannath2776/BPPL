@@ -205,6 +205,7 @@ export function RetentionRtmPage() {
                           type="button"
                           size="sm"
                           variant="outline"
+                          soundEffect="confirm"
                           loading={busyPlayerId === entry.auction_player_id}
                           disabled={busyPlayerId !== null}
                           onClick={() => void handleUnretain(entry.auction_player_id, playerName)}
@@ -311,6 +312,7 @@ export function RetentionRtmPage() {
                             type="button"
                             size="sm"
                             variant="primary"
+                            soundEffect="select_player"
                             loading={busyPlayerId === ap.id}
                             disabled={limitReached || insufficientPurse || busyPlayerId !== null}
                             onClick={() => void handleRetain(ap.id, p.player_name, p.base_price)}

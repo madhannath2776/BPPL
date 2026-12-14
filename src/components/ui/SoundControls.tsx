@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Volume2, VolumeX } from 'lucide-react'
-import { introAudio } from '@/utils/audio'
+import { introAudio, soundFx } from '@/utils/audio'
 import { Button } from './Button'
 
 export function SoundControls() {
@@ -19,6 +19,7 @@ export function SoundControls() {
   }
 
   const handleVolume = (val: number) => {
+    soundFx.unlockFromGesture()
     introAudio.setVolume(val)
     if (muted && val > 0) {
       introAudio.setMuted(false)
@@ -31,6 +32,7 @@ export function SoundControls() {
         type="button"
         variant="ghost"
         size="sm"
+        soundEffect={muted ? 'confirm' : 'none'}
         onClick={toggleMute}
         aria-label={muted ? 'Turn sound ON' : 'Turn sound OFF'}
         aria-pressed={!muted}

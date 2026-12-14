@@ -122,7 +122,7 @@ export function AuthPage() {
               required
             />
             {error && <p className="rounded-xl bg-crimson-500/15 p-3 text-xs text-crimson-400">{error}</p>}
-            <Button type="submit" className="w-full" loading={submitting} disabled={!configured}>
+            <Button type="submit" soundEffect="confirm" className="w-full" loading={submitting} disabled={!configured}>
               {mode === 'login' ? 'Sign In' : 'Create Account'}
             </Button>
           </form>

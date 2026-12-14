@@ -860,6 +860,7 @@ export function CreateAuctionWizardPage() {
                   <Button
                     type="button"
                     variant="secondary"
+                    soundEffect="confirm"
                     loading={submitting}
                     onClick={() => void handleCreate(false)}
                   >
@@ -869,6 +870,7 @@ export function CreateAuctionWizardPage() {
                   <Button
                     type="button"
                     variant="pitch"
+                    soundEffect="confirm"
                     loading={submitting}
                     onClick={() => void handleCreate(true)}
                   >
@@ -883,6 +885,7 @@ export function CreateAuctionWizardPage() {
               <Button
                 type="button"
                 variant="ghost"
+                soundEffect="nav"
                 disabled={step === 0 || submitting}
                 onClick={() => setStep((s) => Math.max(0, s - 1))}
               >
@@ -890,7 +893,7 @@ export function CreateAuctionWizardPage() {
                 Back
               </Button>
               {step < STEPS.length - 1 && (
-                <Button type="button" onClick={() => setStep((s) => Math.min(STEPS.length - 1, s + 1))}>
+                <Button type="button" soundEffect="nav" onClick={() => setStep((s) => Math.min(STEPS.length - 1, s + 1))}>
                   Next
                   <ChevronRight className="h-4 w-4" />
                 </Button>

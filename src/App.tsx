@@ -1,8 +1,9 @@
-import React, { Suspense, lazy, useState } from 'react'
+import React, { Suspense, lazy, useEffect, useState } from 'react'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { AuthProvider, useAuth } from '@/contexts/AuthContext'
 import { LoadingProvider } from '@/contexts/LoadingContext'
 import { ToastProvider } from '@/contexts/ToastContext'
+import { soundFx } from '@/utils/audio'
 import { BtplLoader, GlobalLoadingOverlay } from '@/components/ui/BtplLoader'
 import { WebsiteIntroOverlay } from '@/components/ui/WebsiteIntroOverlay'
 import { LandingPage } from '@/pages/LandingPage'
@@ -73,6 +74,10 @@ function ProtectedRoute({ children }: { children: React.ReactNode }) {
 
 export function App() {
   const [introComplete, setIntroComplete] = useState(false)
+
+  useEffect(() => {
+    return soundFx.attachGlobalListeners()
+  }, [])
 
   return (
     <BrowserRouter>

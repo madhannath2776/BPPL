@@ -330,6 +330,7 @@ export function LiveAuctionPage() {
               <div className="flex flex-wrap items-center gap-2">
                 <Button
                   size="sm"
+                  soundEffect="select_player"
                   loading={busyAction === 'random-nom'}
                   onClick={() =>
                     void runAdminAction('random-nom', () => nominateRandomPlayer(auction.id), 'Random player drawn')
@@ -346,6 +347,7 @@ export function LiveAuctionPage() {
                 <Button
                   size="sm"
                   variant="secondary"
+                  soundEffect="select_player"
                   onClick={() => setNominationModalOpen(true)}
                   disabled={
                     auction.status !== 'live' ||
@@ -370,6 +372,7 @@ export function LiveAuctionPage() {
                   <Button
                     size="sm"
                     variant="pitch"
+                    soundEffect="admin"
                     loading={busyAction === 'start-bid'}
                     onClick={() =>
                       void runAdminAction('start-bid', () => startBidding(auction.id), 'Bidding opened')
@@ -384,6 +387,7 @@ export function LiveAuctionPage() {
                   <Button
                     size="sm"
                     variant="secondary"
+                    soundEffect="admin"
                     loading={busyAction === 'pause'}
                     onClick={() =>
                       void runAdminAction('pause', () => pauseAuction(auction.id), 'Auction paused')
@@ -398,6 +402,7 @@ export function LiveAuctionPage() {
                   <Button
                     size="sm"
                     variant="pitch"
+                    soundEffect="admin"
                     loading={busyAction === 'resume'}
                     onClick={() =>
                       void runAdminAction('resume', () => resumeAuction(auction.id), 'Auction resumed')
@@ -412,6 +417,7 @@ export function LiveAuctionPage() {
                   <Button
                     size="sm"
                     variant="pitch"
+                    soundEffect="admin"
                     loading={busyAction === 'sold'}
                     onClick={() =>
                       void runAdminAction('sold', () => confirmSold(auction.id), 'Player marked SOLD')
@@ -426,6 +432,7 @@ export function LiveAuctionPage() {
                   <Button
                     size="sm"
                     variant="danger"
+                    soundEffect="admin"
                     loading={busyAction === 'unsold'}
                     onClick={() =>
                       void runAdminAction('unsold', () => confirmUnsold(auction.id), 'Player marked UNSOLD')
@@ -441,6 +448,7 @@ export function LiveAuctionPage() {
                 <Button
                   size="sm"
                   variant="outline"
+                  soundEffect="admin"
                   loading={busyAction === 'undo'}
                   onClick={() =>
                     void runAdminAction('undo', () => undoLastAction(auction.id), 'Last action undone')
@@ -453,6 +461,7 @@ export function LiveAuctionPage() {
                   <Button
                     size="sm"
                     variant="ghost"
+                    soundEffect="admin"
                     loading={busyAction === 'complete'}
                     onClick={() =>
                       void runAdminAction('complete', () => completeAuction(auction.id), 'Auction completed')
@@ -748,6 +757,7 @@ export function LiveAuctionPage() {
                         <Button
                           variant="primary"
                           size="lg"
+                          soundEffect="bid"
                           disabled={
                             !check.allowed ||
                             incrementBelowMin ||
@@ -915,6 +925,7 @@ export function LiveAuctionPage() {
 
                   <Button
                     size="sm"
+                    soundEffect="select_player"
                     disabled={ap.auction_status !== 'available' || busyAction !== null}
                     loading={busyAction === `nom-${ap.id}`}
                     onClick={async () => {

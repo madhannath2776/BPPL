@@ -304,6 +304,7 @@ export function LobbyPage() {
               <Button
                 variant={myMember.is_ready ? 'pitch' : 'outline'}
                 size="sm"
+                soundEffect="confirm"
                 loading={busyId === 'ready'}
                 onClick={() => void handleToggleReady()}
               >
@@ -312,7 +313,7 @@ export function LobbyPage() {
               </Button>
             )}
             {auction.status === 'live' ? (
-              <Button onClick={() => navigate(`/auctions/${auction.id}/live`)}>
+              <Button soundEffect="nav" onClick={() => navigate(`/auctions/${auction.id}/live`)}>
                 <Gavel className="h-4 w-4" />
                 Enter Live Auction
               </Button>
@@ -320,11 +321,11 @@ export function LobbyPage() {
               isAdmin && (
                 <>
                   {auction.status === 'draft' && (
-                    <Button variant="secondary" onClick={() => void handleOpenLobby()}>
+                    <Button variant="secondary" soundEffect="admin" onClick={() => void handleOpenLobby()}>
                       Open Lobby
                     </Button>
                   )}
-                  <Button variant="pitch" loading={starting} onClick={() => void handleStartAuction()}>
+                  <Button variant="pitch" soundEffect="admin" loading={starting} onClick={() => void handleStartAuction()}>
                     <Play className="h-4 w-4" />
                     Start Auction
                   </Button>
@@ -335,6 +336,7 @@ export function LobbyPage() {
               <Button
                 variant="outline"
                 size="sm"
+                soundEffect="admin"
                 loading={busyId === 'reset'}
                 onClick={() => void handleResetAuction()}
                 title="Clear all previous bids, squads, events & team allocations back to fresh state"
@@ -366,6 +368,7 @@ export function LobbyPage() {
               <Button
                 type="button"
                 variant="primary"
+                soundEffect="admin"
                 disabled={isLocked || eligibleParticipantsCount === 0 || busyId !== null}
                 loading={busyId === 'shuffle'}
                 onClick={() => void handleShuffleTeams()}
@@ -378,6 +381,7 @@ export function LobbyPage() {
                 <Button
                   type="button"
                   variant="pitch"
+                  soundEffect="confirm"
                   disabled={!allTeamsOneOwnerReady || busyId !== null}
                   loading={busyId === 'lock'}
                   onClick={() => void handleConfirmLockAllocation()}

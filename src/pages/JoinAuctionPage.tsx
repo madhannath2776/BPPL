@@ -107,7 +107,7 @@ export function JoinAuctionPage() {
 
               {error && <p className="rounded-xl bg-crimson-500/15 p-3 text-xs text-crimson-400">{error}</p>}
 
-              <Button type="submit" className="w-full" loading={joining}>
+              <Button type="submit" soundEffect="confirm" className="w-full" loading={joining}>
                 Join Auction Lobby
               </Button>
             </form>
