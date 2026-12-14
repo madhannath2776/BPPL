@@ -29,6 +29,7 @@ export type AuctionEventType =
   | 'PLAYER_WITHDRAWN'
   | 'PLAYER_RETAINED'
   | 'PLAYER_UNRETAINED'
+  | 'TEAM_RETENTION_COMPLETED'
   | 'RTM_EXERCISED'
   | 'RTM_OFFERED'
   | 'RTM_ACCEPTED'
@@ -94,6 +95,7 @@ export interface Team {
   initial_purse: number
   remaining_purse: number
   squad_limit: number
+  retention_completed?: boolean
   created_at: string
 }
 

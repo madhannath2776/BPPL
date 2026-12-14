@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
+import { useSafeNavigate } from '@/hooks/useSafeNavigate'
 import {
   CheckCircle2,
   Copy,
@@ -32,12 +32,14 @@ import { Button } from '@/components/ui/Button'
 import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/Card'
 import { Badge } from '@/components/ui/Badge'
 import { formatCurrency } from '@/utils/currency'
+import { getRetentionProgress } from '@/utils/auctionRules'
 
 export function LobbyPage() {
   const {
     snapshot,
     presenceUsers,
     myMember,
+    myTeam,
     isAdmin,
     shuffledAllocations,
     shuffledAtVersion,
@@ -46,15 +48,40 @@ export function LobbyPage() {
   } = useAuctionRoom()
   const { notify } = useToast()
   const { runWithLoading } = useLoading()
-  const navigate = useNavigate()
+  const navigate = useSafeNavigate()
   const [busyId, setBusyId] = useState<string | null>(null)
   const [starting, setStarting] = useState(false)
   const [revealedCount, setRevealedCount] = useState(0)
 
-  const { auction, teams, members, auctionPlayers } = snapshot
+  const { auction, teams = [], members = [], auctionPlayers = [], squads = [] } = snapshot
   const onlineIds = useMemo(() => new Set(presenceUsers.map((p) => p.user_id)), [presenceUsers])
   const inviteLink = `${window.location.origin}/join?code=${encodeURIComponent(auction.room_code)}`
   const isLocked = Boolean(auction.team_allocation_locked)
+  const prevStatusRef = useRef(auction.status)
+
+  const retentionProgress = useMemo(
+    () => getRetentionProgress(auction, teams, members, squads),
+    [auction, teams, members, squads]
+  )
+  const myTeamRetentionDone = myTeam
+    ? retentionProgress.completedTeams.some((t) => t.id === myTeam.id)
+    : false
+
+  // Move participants into live auction automatically as soon as status transitions from draft/lobby to live
+  useEffect(() => {
+    const prev = prevStatusRef.current
+    prevStatusRef.current = auction.status
+    if ((prev === 'draft' || prev === 'lobby') && auction.status === 'live') {
+      notify({
+        title: 'Auction Started!',
+        description: auction.retention_enabled
+          ? 'All teams finished retention — entering Stage 2: Remaining Player Pool.'
+          : 'Entering the live auction arena.',
+        variant: 'success',
+      })
+      navigate(`/auctions/${auction.id}/live`)
+    }
+  }, [auction.status, auction.id, auction.retention_enabled, navigate, notify])
 
   // Step through shuffled teams one by one when a shuffle event occurs
   useEffect(() => {
@@ -325,7 +352,18 @@ export function LobbyPage() {
                       Open Lobby
                     </Button>
                   )}
-                  <Button variant="pitch" soundEffect="admin" loading={starting} onClick={() => void handleStartAuction()}>
+                  <Button
+                    variant="pitch"
+                    soundEffect="admin"
+                    loading={starting}
+                    disabled={auction.retention_enabled && !retentionProgress.allDone}
+                    title={
+                      auction.retention_enabled && !retentionProgress.allDone
+                        ? `Waiting for ${retentionProgress.pendingTeams.length} team(s) to finish retention selection first`
+                        : 'Start live remaining player pool auction'
+                    }
+                    onClick={() => void handleStartAuction()}
+                  >
                     <Play className="h-4 w-4" />
                     Start Auction
                   </Button>
@@ -348,6 +386,53 @@ export function LobbyPage() {
           </div>
         </div>
       </Card>
+
+      {/* Stage 1 Pre-Auction Retention Gate */}
+      {auction.retention_enabled && ['draft', 'lobby'].includes(auction.status) && (
+        <Card className="border-gold-400/35 bg-stadium-surface/95 space-y-3">
+          <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+            <div>
+              <div className="flex items-center gap-2">
+                <Sparkles className="h-4 w-4 text-gold-400" />
+                <h2 className="font-display text-lg font-bold text-white">
+                  Stage 1 · Pre-Auction Team Retention ({retentionProgress.completedTeams.length}/
+                  {retentionProgress.requiredTeams.length} Done)
+                </h2>
+                <Badge variant={retentionProgress.allDone ? 'pitch' : 'gold'}>
+                  {retentionProgress.allDone ? 'ALL TEAMS READY' : 'SELECTION REQUIRED'}
+                </Badge>
+              </div>
+              <p className="mt-1 text-xs text-slate-300">
+                At the beginning, every assigned team must select at least 1 retention player and confirm. Once all
+                teams finish selecting, the remaining player pool auction begins.
+              </p>
+            </div>
+
+            {myTeam && myMember?.role === 'team_owner' && (
+              <Button
+                type="button"
+                variant={myTeamRetentionDone ? 'secondary' : 'primary'}
+                soundEffect="nav"
+                onClick={() => navigate(`/auctions/${auction.id}/retention`)}
+              >
+                <Sparkles className="h-4 w-4" />
+                {myTeamRetentionDone ? 'View My Retention' : 'Select Retention Player'}
+              </Button>
+            )}
+          </div>
+
+          {retentionProgress.pendingTeams.length > 0 && (
+            <div className="flex flex-wrap items-center gap-1.5 text-xs">
+              <span className="text-slate-400">Pending teams:</span>
+              {retentionProgress.pendingTeams.map((t) => (
+                <Badge key={t.id} variant="slate">
+                  {t.team_code} · Waiting
+                </Badge>
+              ))}
+            </div>
+          )}
+        </Card>
+      )}
 
       {/* Admin Random Shuffle & Lock Controls */}
       {isAdmin && ['draft', 'lobby'].includes(auction.status) && (

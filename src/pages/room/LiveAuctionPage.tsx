@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useSafeNavigate } from '@/hooks/useSafeNavigate'
 import {
   CheckCircle2,
   Clock,
@@ -40,8 +41,12 @@ import { Input } from '@/components/ui/Input'
 import { SelectField } from '@/components/ui/Select'
 import { formatCurrency } from '@/utils/currency'
 import {
+  ALLOWED_BID_INCREMENTS,
   getCountryBadge,
+  getRetentionProgress,
+  normalizeAllowedIncrement,
   validateClientBidEligibility,
+  type AllowedBidIncrement,
 } from '@/utils/auctionRules'
 import { PlayerRevealOverlay } from '@/animations/PlayerRevealOverlay'
 import { SoldCelebrationOverlay } from '@/animations/SoldCelebrationOverlay'
@@ -53,8 +58,9 @@ export function LiveAuctionPage() {
     useAuctionRoom()
   const { notify } = useToast()
   const { runWithLoading } = useLoading()
+  const navigate = useSafeNavigate()
 
-  const { auction, state, teams, auctionPlayers, squads } = snapshot
+  const { auction, state, teams = [], members = [], auctionPlayers = [], squads = [] } = snapshot
 
   const [nominationModalOpen, setNominationModalOpen] = useState(false)
   const [autoRoundFlow, setAutoRoundFlow] = useState(true)
@@ -62,13 +68,29 @@ export function LiveAuctionPage() {
   const [roleFilter, setRoleFilter] = useState('all')
   const [statusFilter, setStatusFilter] = useState('available')
   const [busyAction, setBusyAction] = useState<string | null>(null)
-  const [customIncrement, setCustomIncrement] = useState<number>(auction.minimum_increment)
+  const [selectedIncrement, setSelectedIncrement] = useState<AllowedBidIncrement>(
+    normalizeAllowedIncrement(auction.minimum_increment)
+  )
   const [personalMaxLimit, setPersonalMaxLimit] = useState<string>('')
   const expiredVersionRef = useRef<number>(0)
 
-  // Keep player custom increment synced at least to room minimum increment
+  const retentionProgress = useMemo(
+    () => getRetentionProgress(auction, teams, members, squads),
+    [auction, teams, members, squads]
+  )
+  const retainedSquadCount = useMemo(
+    () => squads.filter((s) => s.purchase_type === 'retention').length,
+    [squads]
+  )
+  const availableRemainingCount = useMemo(
+    () => auctionPlayers.filter((ap) => ap.auction_status === 'available').length,
+    [auctionPlayers]
+  )
+
+  // Keep player increment locked to allowed options (>= room minimum increment)
   useEffect(() => {
-    setCustomIncrement((prev) => Math.max(auction.minimum_increment, prev || auction.minimum_increment))
+    const roomMin = normalizeAllowedIncrement(auction.minimum_increment)
+    setSelectedIncrement((prev) => (prev < roomMin ? roomMin : prev))
   }, [auction.minimum_increment])
 
   // Reset per-player personal bid limit when a new player is nominated
@@ -323,6 +345,33 @@ export function LiveAuctionPage() {
       />
 
       <div className="space-y-4">
+        {/* Auction Order Progress Banner: Retention Stage First -> Remaining Pool */}
+        <Card className="border-stadium-border bg-stadium-surface/90 p-3">
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between text-xs">
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge variant={retentionProgress.allDone ? 'pitch' : 'gold'}>
+                1. Retention Players: {retainedSquadCount} Retained (
+                {retentionProgress.completedTeams.length}/{retentionProgress.requiredTeams.length} Teams)
+              </Badge>
+              <span className="text-slate-500">→</span>
+              <Badge variant={auction.status === 'live' ? 'pitch' : 'slate'}>
+                2. Remaining Pool: {availableRemainingCount} Available
+              </Badge>
+            </div>
+            {auction.retention_enabled && !retentionProgress.allDone && ['draft', 'lobby'].includes(auction.status) && (
+              <Button
+                type="button"
+                size="sm"
+                variant="primary"
+                soundEffect="nav"
+                onClick={() => navigate(`/auctions/${auction.id}/retention`)}
+              >
+                Go to Stage 1: Retention Selection
+              </Button>
+            )}
+          </div>
+        </Card>
+
         {/* Admin Control Strip */}
         {isAdmin && (
           <Card className="border-gold-400/35 bg-stadium-surface/95 p-3.5">
@@ -668,8 +717,10 @@ export function LiveAuctionPage() {
                   </div>
 
                   {(() => {
-                    const effectiveIncrement = Math.max(auction.minimum_increment, customIncrement || 0)
-                    const extraAboveMin = Math.max(0, effectiveIncrement - auction.minimum_increment)
+                    const minAllowed = normalizeAllowedIncrement(auction.minimum_increment)
+                    const effectiveIncrement =
+                      selectedIncrement < minAllowed ? minAllowed : selectedIncrement
+                    const extraAboveMin = Math.max(0, effectiveIncrement - minAllowed)
                     const nextAmount = currentPlayer
                       ? state.highest_bid === null || state.highest_team_id === null
                         ? currentPlayer.base_price + extraAboveMin
@@ -693,48 +744,52 @@ export function LiveAuctionPage() {
                         })
                       : { allowed: false, reason: 'Waiting for player nomination' }
 
-                    const incrementBelowMin = customIncrement < auction.minimum_increment
                     const exceedsPersonalLimit =
                       parsedMaxLimit !== null && parsedMaxLimit > 0 && nextAmount > parsedMaxLimit
 
-                    const blockedReason = incrementBelowMin
-                      ? `Bid increment must be at least ${formatCurrency(auction.minimum_increment, auction.currency)}`
-                      : exceedsPersonalLimit
+                    const blockedReason = exceedsPersonalLimit
                       ? `Next bid (${formatCurrency(nextAmount, auction.currency)}) exceeds your personal limit (${formatCurrency(parsedMaxLimit, auction.currency)})`
                       : check.reason
 
                     return (
                       <div className="space-y-3">
                         <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 rounded-2xl border border-stadium-border bg-stadium-deep/80 p-3">
-                          <div>
-                            <Input
-                              label={`My Bid Increment (Min ${formatCurrency(auction.minimum_increment, auction.currency)})`}
-                              type="number"
-                              min={auction.minimum_increment}
-                              step={auction.minimum_increment}
-                              value={customIncrement}
-                              onChange={(e) => setCustomIncrement(Number(e.target.value))}
-                              hint={formatCurrency(effectiveIncrement, auction.currency)}
-                            />
-                            <div className="mt-1.5 flex flex-wrap gap-1">
-                              {[1, 2, 5, 10].map((mult) => {
-                                const stepVal = auction.minimum_increment * mult
+                          <div className="space-y-1.5">
+                            <span className="block text-xs font-medium text-slate-300">
+                              Bid Increment (₹10 L / ₹25 L Only)
+                            </span>
+                            <div className="grid grid-cols-2 gap-2">
+                              {ALLOWED_BID_INCREMENTS.map((incVal) => {
+                                const disabledOption = incVal < minAllowed
+                                const isSelected = effectiveIncrement === incVal
+                                const label = incVal === 1_000_000 ? '+₹10 Lakhs' : '+₹25 Lakhs'
                                 return (
                                   <button
-                                    key={mult}
+                                    key={incVal}
                                     type="button"
-                                    onClick={() => setCustomIncrement(stepVal)}
-                                    className={`rounded-md border px-1.5 py-0.5 text-[10px] font-semibold ${
-                                      customIncrement === stepVal
+                                    disabled={disabledOption}
+                                    onClick={() => setSelectedIncrement(incVal)}
+                                    title={
+                                      disabledOption
+                                        ? `Auction minimum increment is ₹25 Lakhs`
+                                        : `Bid using ${label} increment`
+                                    }
+                                    className={`rounded-xl border px-3 py-2 text-xs font-bold transition-colors ${
+                                      disabledOption
+                                        ? 'cursor-not-allowed border-stadium-border/50 bg-stadium-charcoal/40 text-slate-500'
+                                        : isSelected
                                         ? 'border-gold-400 bg-gold-500/20 text-gold-300'
-                                        : 'border-stadium-border text-slate-300 hover:border-gold-400/50'
+                                        : 'border-stadium-border bg-stadium-charcoal/70 text-slate-200 hover:border-gold-400/50'
                                     }`}
                                   >
-                                    {mult === 1 ? 'Min' : `+${formatCurrency(stepVal, auction.currency)}`}
+                                    {label}
                                   </button>
                                 )
                               })}
                             </div>
+                            <p className="text-[11px] text-slate-400">
+                              Active step: {formatCurrency(effectiveIncrement, auction.currency)}
+                            </p>
                           </div>
 
                           <div>
@@ -760,7 +815,6 @@ export function LiveAuctionPage() {
                           soundEffect="bid"
                           disabled={
                             !check.allowed ||
-                            incrementBelowMin ||
                             exceedsPersonalLimit ||
                             busyAction !== null ||
                             !nextAmount
@@ -776,7 +830,7 @@ export function LiveAuctionPage() {
                           </span>
                         </Button>
 
-                        {(incrementBelowMin || exceedsPersonalLimit) && (
+                        {exceedsPersonalLimit && (
                           <p className="text-center text-xs font-medium text-crimson-400">{blockedReason}</p>
                         )}
                       </div>

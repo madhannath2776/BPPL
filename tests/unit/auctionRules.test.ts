@@ -1,10 +1,20 @@
 import { describe, expect, it } from 'vitest'
 import {
+  ALLOWED_BID_INCREMENTS,
   computeRemainingSeconds,
   getNextBidOptions,
+  getRetentionProgress,
   validateClientBidEligibility,
 } from '@/utils/auctionRules'
-import type { Auction, AuctionPlayer, AuctionState, Player, Team, TeamSquadEntry } from '@/types/database'
+import type {
+  Auction,
+  AuctionMember,
+  AuctionPlayer,
+  AuctionState,
+  Player,
+  Team,
+  TeamSquadEntry,
+} from '@/types/database'
 
 const baseAuction: Auction = {
   id: 'auc-1',
@@ -21,7 +31,7 @@ const baseAuction: Auction = {
   currency: 'INR',
   max_teams: 8,
   initial_purse: 10000000,
-  minimum_increment: 500000,
+  minimum_increment: 1000000,
   min_base_price: 200000,
   max_base_price: null,
   bid_timer_seconds: 30,
@@ -102,14 +112,15 @@ describe('Auction Rules & Synchronized Countdown', () => {
       updated_at: '',
     }
 
-    expect(getNextBidOptions(baseAuction, idleState, currentAp)).toEqual([1000000, 1500000, 2000000])
+    expect(getNextBidOptions(baseAuction, idleState, currentAp)).toEqual([1000000, 2500000])
 
     const activeState: AuctionState = {
       ...idleState,
       highest_bid: 2000000,
       highest_team_id: 'team-b',
     }
-    expect(getNextBidOptions(baseAuction, activeState, currentAp)).toEqual([2500000, 3000000, 3500000])
+    expect(getNextBidOptions(baseAuction, activeState, currentAp)).toEqual([3000000, 4500000])
+    expect([...ALLOWED_BID_INCREMENTS]).toEqual([1000000, 2500000])
   })
 
   it('rejects self-outbid, expired timer, insufficient purse, and overseas limit', () => {
@@ -128,7 +139,32 @@ describe('Auction Rules & Synchronized Countdown', () => {
       updated_at: '',
     }
 
-    // Valid bid
+    // Valid bid (+₹10L and +₹25L)
+    expect(
+      validateClientBidEligibility({
+        auction: baseAuction,
+        state: activeState,
+        currentPlayer: currentAp,
+        team: teamA,
+        squads: [],
+        bidAmount: 3000000,
+        nowMs: now,
+      }).allowed
+    ).toBe(true)
+
+    expect(
+      validateClientBidEligibility({
+        auction: baseAuction,
+        state: activeState,
+        currentPlayer: currentAp,
+        team: teamA,
+        squads: [],
+        bidAmount: 4500000,
+        nowMs: now,
+      }).allowed
+    ).toBe(true)
+
+    // Invalid increment (not ₹10L or ₹25L)
     expect(
       validateClientBidEligibility({
         auction: baseAuction,
@@ -139,7 +175,7 @@ describe('Auction Rules & Synchronized Countdown', () => {
         bidAmount: 2500000,
         nowMs: now,
       }).allowed
-    ).toBe(true)
+    ).toBe(false)
 
     // Expired timer
     expect(
@@ -149,7 +185,7 @@ describe('Auction Rules & Synchronized Countdown', () => {
         currentPlayer: currentAp,
         team: teamA,
         squads: [],
-        bidAmount: 2500000,
+        bidAmount: 3000000,
         nowMs: now,
       }).allowed
     ).toBe(false)
@@ -162,7 +198,7 @@ describe('Auction Rules & Synchronized Countdown', () => {
         currentPlayer: currentAp,
         team: teamA,
         squads: [],
-        bidAmount: 2500000,
+        bidAmount: 3000000,
         nowMs: now,
       }).allowed
     ).toBe(false)
@@ -187,7 +223,7 @@ describe('Auction Rules & Synchronized Countdown', () => {
       currentPlayer: currentAp,
       team: teamA,
       squads: existingOverseasSquad,
-      bidAmount: 2500000,
+      bidAmount: 3000000,
       nowMs: now,
     })
     expect(osCheck.allowed).toBe(false)
@@ -200,5 +236,75 @@ describe('Auction Rules & Synchronized Countdown', () => {
     expect(computeRemainingSeconds(endsAt, 0, now)).toBe(12)
     expect(computeRemainingSeconds(endsAt, 5_000, now)).toBe(7)
     expect(computeRemainingSeconds(endsAt, 15_000, now)).toBe(0)
+  })
+
+  it('requires every participating team to retain and confirm before auction starts', () => {
+    const teamB: Team = { ...teamA, id: 'team-b', team_name: 'Beta', team_code: 'BET', retention_completed: false }
+    const members: AuctionMember[] = [
+      {
+        id: 'm-a',
+        auction_id: 'auc-1',
+        user_id: 'u-a',
+        team_id: 'team-a',
+        role: 'team_owner',
+        membership_status: 'active',
+        is_ready: true,
+        joined_at: '',
+        last_seen_at: '',
+      },
+      {
+        id: 'm-b',
+        auction_id: 'auc-1',
+        user_id: 'u-b',
+        team_id: 'team-b',
+        role: 'team_owner',
+        membership_status: 'active',
+        is_ready: true,
+        joined_at: '',
+        last_seen_at: '',
+      },
+    ]
+    const squads: TeamSquadEntry[] = [
+      {
+        id: 'sq-a',
+        auction_id: 'auc-1',
+        team_id: 'team-a',
+        player_id: 'p-1',
+        auction_player_id: 'ap-1',
+        purchase_price: 2000000,
+        purchase_type: 'retention',
+        purchased_at: '',
+      },
+    ]
+
+    const incomplete = getRetentionProgress(
+      baseAuction,
+      [{ ...teamA, retention_completed: true }, teamB],
+      members,
+      squads
+    )
+    expect(incomplete.allDone).toBe(false)
+    expect(incomplete.pendingTeams.map((t) => t.id)).toEqual(['team-b'])
+
+    const complete = getRetentionProgress(
+      baseAuction,
+      [{ ...teamA, retention_completed: true }, { ...teamB, retention_completed: true }],
+      members,
+      [
+        ...squads,
+        {
+          id: 'sq-b',
+          auction_id: 'auc-1',
+          team_id: 'team-b',
+          player_id: 'p-2',
+          auction_player_id: 'ap-2',
+          purchase_price: 2000000,
+          purchase_type: 'retention',
+          purchased_at: '',
+        },
+      ]
+    )
+    expect(complete.allDone).toBe(true)
+    expect(complete.completedTeams.length).toBe(2)
   })
 })

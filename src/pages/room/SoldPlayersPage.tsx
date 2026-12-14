@@ -13,6 +13,8 @@ export function SoldPlayersPage() {
 
   const sold = useMemo(() => {
     const q = search.trim().toLowerCase()
+    const squadTypeByAp = new Map(squads.map((s) => [s.auction_player_id, s.purchase_type]))
+
     return auctionPlayers
       .filter((ap) => ap.auction_status === 'sold')
       .filter(
@@ -21,7 +23,15 @@ export function SoldPlayersPage() {
           ap.player?.player_name.toLowerCase().includes(q) ||
           ap.winning_team?.team_name.toLowerCase().includes(q)
       )
-  }, [auctionPlayers, search])
+      .sort((a, b) => {
+        const aType = squadTypeByAp.get(a.id)
+        const bType = squadTypeByAp.get(b.id)
+        const aRank = aType === 'retention' ? 0 : 1
+        const bRank = bType === 'retention' ? 0 : 1
+        if (aRank !== bRank) return aRank - bRank
+        return (a.nomination_order ?? Number.MAX_SAFE_INTEGER) - (b.nomination_order ?? Number.MAX_SAFE_INTEGER)
+      })
+  }, [auctionPlayers, squads, search])
 
   return (
     <Card className="space-y-4">
@@ -44,28 +54,37 @@ export function SoldPlayersPage() {
         <p className="text-sm text-slate-400">No players have been sold yet.</p>
       ) : (
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
-          {sold.map((ap) => (
-            <div
-              key={ap.id}
-              className="flex items-center justify-between rounded-2xl border border-stadium-border bg-stadium-deep/80 p-3.5"
-            >
-              <div>
-                <p className="font-semibold text-white">{ap.player?.player_name}</p>
-                <p className="text-xs capitalize text-slate-400">
-                  {ap.player?.player_role} · {ap.winning_team?.team_name ?? 'Team'}
-                </p>
+          {sold.map((ap) => {
+            const purchaseType = squads.find((s) => s.auction_player_id === ap.id)?.purchase_type
+            return (
+              <div
+                key={ap.id}
+                className="flex items-center justify-between rounded-2xl border border-stadium-border bg-stadium-deep/80 p-3.5"
+              >
+                <div>
+                  <p className="font-semibold text-white">{ap.player?.player_name}</p>
+                  <p className="text-xs capitalize text-slate-400">
+                    {ap.player?.player_role} · {ap.winning_team?.team_name ?? 'Team'}
+                  </p>
+                </div>
+                <div className="text-right">
+                  <p className="font-mono font-bold text-pitch-400">
+                    {formatCurrency(ap.final_price ?? 0, auction.currency)}
+                  </p>
+                  {purchaseType === 'retention' ? (
+                    <Badge variant="gold">RETAINED</Badge>
+                  ) : (
+                    <>
+                      <Badge variant="pitch">SOLD</Badge>
+                      {purchaseType === 'RTM' && (
+                        <Badge variant="gold" className="ml-1">RTM</Badge>
+                      )}
+                    </>
+                  )}
+                </div>
               </div>
-              <div className="text-right">
-                <p className="font-mono font-bold text-pitch-400">
-                  {formatCurrency(ap.final_price ?? 0, auction.currency)}
-                </p>
-                <Badge variant="pitch">SOLD</Badge>
-                {squads.find((s) => s.auction_player_id === ap.id)?.purchase_type === 'RTM' && (
-                  <Badge variant="gold" className="ml-1">RTM</Badge>
-                )}
-              </div>
-            </div>
-          ))}
+            )
+          })}
         </div>
       )}
     </Card>

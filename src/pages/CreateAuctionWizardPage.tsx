@@ -31,6 +31,7 @@ import { Input, Textarea } from '@/components/ui/Input'
 import { SelectField } from '@/components/ui/Select'
 import { Badge } from '@/components/ui/Badge'
 import { formatCurrency } from '@/utils/currency'
+import { ALLOWED_BID_INCREMENTS, type AllowedBidIncrement } from '@/utils/auctionRules'
 import { DEFAULT_IPL_TEAMS } from '@/constants/defaultTeams'
 
 interface DraftTeam {
@@ -78,7 +79,7 @@ export function CreateAuctionWizardPage() {
   // Step 2
   const [currency, setCurrency] = useState('INR')
   const [initialPurse, setInitialPurse] = useState(100000000) // 10 Cr
-  const [minimumIncrement, setMinimumIncrement] = useState(500000) // 5 L
+  const [minimumIncrement, setMinimumIncrement] = useState<AllowedBidIncrement>(1_000_000) // ₹10 L
   const [minBasePrice, setMinBasePrice] = useState(200000)
   const [maxBasePrice, setMaxBasePrice] = useState<string>('20000000')
   const [squadMinimum, setSquadMinimum] = useState(11)
@@ -546,14 +547,30 @@ export function CreateAuctionWizardPage() {
                       </div>
                     )}
                   </div>
-                  <Input
-                    label="Minimum Bid Increment"
-                    type="number"
-                    min={100}
-                    value={minimumIncrement}
-                    onChange={(e) => setMinimumIncrement(Number(e.target.value))}
-                    hint={formatCurrency(minimumIncrement, currency)}
-                  />
+                  <div className="space-y-1.5">
+                    <span className="block text-xs font-medium text-slate-300">
+                      Bid Increment Options (₹10 L / ₹25 L Only)
+                    </span>
+                    <div className="grid grid-cols-2 gap-2">
+                      {ALLOWED_BID_INCREMENTS.map((incVal) => (
+                        <button
+                          key={incVal}
+                          type="button"
+                          onClick={() => setMinimumIncrement(incVal)}
+                          className={`rounded-xl border px-3 py-2.5 text-xs font-bold transition-colors ${
+                            minimumIncrement === incVal
+                              ? 'border-gold-400 bg-gold-500/20 text-gold-300'
+                              : 'border-stadium-border bg-stadium-deep text-slate-300 hover:border-gold-400/50'
+                          }`}
+                        >
+                          {incVal === 1_000_000 ? '₹10 Lakhs' : '₹25 Lakhs'}
+                        </button>
+                      ))}
+                    </div>
+                    <p className="text-[11px] text-slate-400">
+                      Minimum step: {formatCurrency(minimumIncrement, currency)}
+                    </p>
+                  </div>
                   <Input
                     label="Minimum Base Price"
                     type="number"
@@ -850,7 +867,7 @@ export function CreateAuctionWizardPage() {
                     <p>
                       Team Retention:{' '}
                       <span className="text-white">
-                        {retentionEnabled ? `Max ${maxRetainedPlayers} per team (post-auction)` : 'Off'}
+                        {retentionEnabled ? `Max ${maxRetainedPlayers} per team (pre-auction stage first)` : 'Off'}
                       </span>
                     </p>
                   </div>

@@ -15,6 +15,11 @@ import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/Ca
 import { Input, Textarea } from '@/components/ui/Input'
 import { SelectField } from '@/components/ui/Select'
 import { formatCurrency } from '@/utils/currency'
+import {
+  ALLOWED_BID_INCREMENTS,
+  normalizeAllowedIncrement,
+  type AllowedBidIncrement,
+} from '@/utils/auctionRules'
 
 export function AuctionSettingsPage() {
   const { snapshot, isAdmin, resync } = useAuctionRoom()
@@ -28,7 +33,9 @@ export function AuctionSettingsPage() {
   const [visibility, setVisibility] = useState(auction.visibility)
   const [currency, setCurrency] = useState(auction.currency)
   const [initialPurse, setInitialPurse] = useState(auction.initial_purse)
-  const [minIncrement, setMinIncrement] = useState(auction.minimum_increment)
+  const [minIncrement, setMinIncrement] = useState<AllowedBidIncrement>(
+    normalizeAllowedIncrement(auction.minimum_increment)
+  )
   const [minBasePrice, setMinBasePrice] = useState(auction.min_base_price)
   const [maxBasePrice, setMaxBasePrice] = useState(
     auction.max_base_price !== null ? String(auction.max_base_price) : ''
@@ -54,7 +61,7 @@ export function AuctionSettingsPage() {
     setVisibility(auction.visibility)
     setCurrency(auction.currency)
     setInitialPurse(auction.initial_purse)
-    setMinIncrement(auction.minimum_increment)
+    setMinIncrement(normalizeAllowedIncrement(auction.minimum_increment))
     setMinBasePrice(auction.min_base_price)
     setMaxBasePrice(auction.max_base_price !== null ? String(auction.max_base_price) : '')
     setSquadMinimum(auction.squad_minimum)
@@ -244,14 +251,30 @@ export function AuctionSettingsPage() {
               </div>
             )}
           </div>
-          <Input
-            label="Minimum Bid Increment"
-            type="number"
-            min={100}
-            value={minIncrement}
-            onChange={(e) => setMinIncrement(Number(e.target.value))}
-            hint={formatCurrency(minIncrement, currency)}
-          />
+          <div className="space-y-1.5">
+            <span className="block text-xs font-medium text-slate-300">
+              Minimum Bid Increment (₹10 L / ₹25 L Only)
+            </span>
+            <div className="grid grid-cols-2 gap-2">
+              {ALLOWED_BID_INCREMENTS.map((incVal) => (
+                <button
+                  key={incVal}
+                  type="button"
+                  onClick={() => setMinIncrement(incVal)}
+                  className={`rounded-xl border px-3 py-2.5 text-xs font-bold transition-colors ${
+                    minIncrement === incVal
+                      ? 'border-gold-400 bg-gold-500/20 text-gold-300'
+                      : 'border-stadium-border bg-stadium-deep text-slate-300 hover:border-gold-400/50'
+                  }`}
+                >
+                  {incVal === 1_000_000 ? '₹10 Lakhs' : '₹25 Lakhs'}
+                </button>
+              ))}
+            </div>
+            <p className="text-[11px] text-slate-400">
+              Active minimum step: {formatCurrency(minIncrement, currency)}
+            </p>
+          </div>
           <Input
             label="Minimum Base Price"
             type="number"

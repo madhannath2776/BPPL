@@ -1,5 +1,71 @@
 import type { BidValidationResult } from '@/types/auction'
-import type { Auction, AuctionPlayer, AuctionState, Team, TeamSquadEntry } from '@/types/database'
+import type { Auction, AuctionMember, AuctionPlayer, AuctionState, Team, TeamSquadEntry } from '@/types/database'
+
+export const ALLOWED_BID_INCREMENTS = [1_000_000, 2_500_000] as const
+export type AllowedBidIncrement = (typeof ALLOWED_BID_INCREMENTS)[number]
+
+export function isAllowedBidIncrement(value: number): value is AllowedBidIncrement {
+  return value === 1_000_000 || value === 2_500_000
+}
+
+export function normalizeAllowedIncrement(value: number | null | undefined): AllowedBidIncrement {
+  return value === 2_500_000 ? 2_500_000 : 1_000_000
+}
+
+export interface RetentionProgressSummary {
+  retentionRequired: boolean
+  totalTeamsCount: number
+  requiredTeams: Team[]
+  completedTeams: Team[]
+  pendingTeams: Team[]
+  allDone: boolean
+}
+
+export function getRetentionProgress(
+  auction: Auction,
+  teams: Team[] = [],
+  members: AuctionMember[] = [],
+  squads: TeamSquadEntry[] = []
+): RetentionProgressSummary {
+  if (!auction.retention_enabled) {
+    return {
+      retentionRequired: false,
+      totalTeamsCount: teams.length,
+      requiredTeams: [],
+      completedTeams: [],
+      pendingTeams: [],
+      allDone: true,
+    }
+  }
+
+  const ownedTeamIds = new Set(
+    members
+      .filter((m) => m.membership_status === 'active' && m.role === 'team_owner' && m.team_id)
+      .map((m) => m.team_id as string)
+  )
+
+  const requiredTeams = auction.team_allocation_locked
+    ? teams
+    : teams.filter((t) => ownedTeamIds.has(t.id))
+
+  const hasRetained = (teamId: string) =>
+    squads.some((s) => s.team_id === teamId && s.purchase_type === 'retention')
+
+  const isTeamDone = (team: Team) => Boolean(team.retention_completed) && hasRetained(team.id)
+
+  const completedTeams = requiredTeams.filter(isTeamDone)
+  const pendingTeams = requiredTeams.filter((t) => !isTeamDone(t))
+  const allDone = ownedTeamIds.size > 0 && requiredTeams.length > 0 && pendingTeams.length === 0
+
+  return {
+    retentionRequired: true,
+    totalTeamsCount: teams.length,
+    requiredTeams,
+    completedTeams,
+    pendingTeams,
+    allDone,
+  }
+}
 
 export function getNextBidOptions(
   auction: Auction,
@@ -8,13 +74,14 @@ export function getNextBidOptions(
 ): number[] {
   if (!currentPlayer?.player) return []
   const basePrice = currentPlayer.player.base_price
-  const inc = Math.max(1, auction.minimum_increment)
-  const minNext =
-    state.highest_bid === null || state.highest_team_id === null
-      ? basePrice
-      : state.highest_bid + inc
+  const minInc = normalizeAllowedIncrement(auction.minimum_increment)
+  const availableIncrements = ALLOWED_BID_INCREMENTS.filter((inc) => inc >= minInc)
 
-  return [minNext, minNext + inc, minNext + inc * 2]
+  if (state.highest_bid === null || state.highest_team_id === null) {
+    return availableIncrements.map((inc) => basePrice + (inc - minInc))
+  }
+
+  return availableIncrements.map((inc) => state.highest_bid! + inc)
 }
 
 export function validateClientBidEligibility(params: {
@@ -42,10 +109,9 @@ export function validateClientBidEligibility(params: {
   const teamSquad = squads.filter((s) => s.team_id === team.id)
   const squadLimit = Math.min(team.squad_limit, auction.squad_maximum)
   const basePrice = currentPlayer?.player?.base_price ?? 0
-  const nextMinimumBid =
-    state.highest_bid === null || state.highest_team_id === null
-      ? basePrice
-      : state.highest_bid + auction.minimum_increment
+  const minInc = normalizeAllowedIncrement(auction.minimum_increment)
+  const isOpening = state.highest_bid === null || state.highest_team_id === null
+  const nextMinimumBid = isOpening ? basePrice : (state.highest_bid ?? 0) + minInc
 
   if (auction.status !== 'live') {
     return {
@@ -125,6 +191,17 @@ export function validateClientBidEligibility(params: {
     return {
       allowed: false,
       reason: 'Bid must meet the minimum increment.',
+      nextMinimumBid,
+      remainingPurse: team.remaining_purse,
+      currentSquadSize: teamSquad.length,
+      squadLimit,
+    }
+  }
+
+  if (!isOpening && state.highest_bid !== null && !isAllowedBidIncrement(bidAmount - state.highest_bid)) {
+    return {
+      allowed: false,
+      reason: 'Bid increment must be ₹10 Lakhs or ₹25 Lakhs.',
       nextMinimumBid,
       remainingPurse: team.remaining_purse,
       currentSquadSize: teamSquad.length,

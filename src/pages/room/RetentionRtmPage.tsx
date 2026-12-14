@@ -1,7 +1,8 @@
-import { useMemo, useState } from 'react'
-import { CheckCircle2, Lock, Search, ShieldCheck, Sparkles, XCircle } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { CheckCircle2, Clock, Lock, Search, ShieldCheck, Sparkles, XCircle } from 'lucide-react'
+import { useSafeNavigate } from '@/hooks/useSafeNavigate'
 import { useAuctionRoom } from './AuctionRoomShell'
-import { retainPlayer, unretainPlayer } from '@/services/auctionService'
+import { confirmTeamRetention, retainPlayer, unretainPlayer } from '@/services/auctionService'
 import { useLoading } from '@/contexts/LoadingContext'
 import { useToast } from '@/contexts/ToastContext'
 import { Button } from '@/components/ui/Button'
@@ -11,21 +12,43 @@ import { SelectField } from '@/components/ui/Select'
 import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/Card'
 import { PlayerVisual } from '@/components/auction/PlayerVisual'
 import { formatCurrency } from '@/utils/currency'
+import { getRetentionProgress } from '@/utils/auctionRules'
 
 export function RetentionRtmPage() {
   const { snapshot, myRole, myTeam, isAdmin, resync } = useAuctionRoom()
   const { notify } = useToast()
   const { runWithLoading } = useLoading()
-  const { auction, teams, auctionPlayers, squads } = snapshot
+  const navigate = useSafeNavigate()
+  const { auction, teams = [], members = [], auctionPlayers = [], squads = [] } = snapshot
 
   const [busyPlayerId, setBusyPlayerId] = useState<string | null>(null)
+  const [confirmingTeam, setConfirmingTeam] = useState(false)
   const [search, setSearch] = useState('')
   const [roleFilter, setRoleFilter] = useState('all')
   const [customPrices, setCustomPrices] = useState<Record<string, number>>({})
+  const prevAuctionStatusRef = useRef(auction.status)
 
   const isTeamOwner = myRole === 'team_owner' && Boolean(myTeam)
   const isPreAuction = ['draft', 'lobby'].includes(auction.status)
   const canEditRetention = isTeamOwner && auction.retention_enabled && isPreAuction
+
+  const retentionProgress = useMemo(
+    () => getRetentionProgress(auction, teams, members, squads),
+    [auction, teams, members, squads]
+  )
+
+  useEffect(() => {
+    const prev = prevAuctionStatusRef.current
+    prevAuctionStatusRef.current = auction.status
+    if ((prev === 'draft' || prev === 'lobby') && auction.status === 'live') {
+      notify({
+        title: 'All Teams Finished Retention — Auction Started!',
+        description: 'Moving to Stage 2: Remaining Player Pool.',
+        variant: 'success',
+      })
+      navigate(`/auctions/${auction.id}/live`)
+    }
+  }, [auction.status, auction.id, navigate, notify])
 
   const mySquad = useMemo(
     () => (myTeam ? squads.filter((s) => s.team_id === myTeam.id) : []),
@@ -44,7 +67,10 @@ export function RetentionRtmPage() {
 
   const availablePool = useMemo(() => {
     const q = search.trim().toLowerCase()
-    return auctionPlayers.filter((ap) => {
+    const myTeamName = myTeam?.team_name.trim().toLowerCase() ?? ''
+    const myTeamCode = myTeam?.team_code.trim().toLowerCase() ?? ''
+
+    const filtered = auctionPlayers.filter((ap) => {
       if (ap.auction_status !== 'available' || !ap.player) return false
       if (roleFilter !== 'all' && ap.player.player_role !== roleFilter) return false
       if (!q) return true
@@ -54,7 +80,16 @@ export function RetentionRtmPage() {
         (ap.player.previous_team ?? '').toLowerCase().includes(q)
       )
     })
-  }, [auctionPlayers, search, roleFilter])
+
+    if (!myTeamName) return filtered
+    return [...filtered].sort((a, b) => {
+      const aPrev = (a.player?.previous_team ?? '').trim().toLowerCase()
+      const bPrev = (b.player?.previous_team ?? '').trim().toLowerCase()
+      const aMatch = aPrev === myTeamName || aPrev === myTeamCode ? 0 : 1
+      const bMatch = bPrev === myTeamName || bPrev === myTeamCode ? 0 : 1
+      return aMatch - bMatch
+    })
+  }, [auctionPlayers, search, roleFilter, myTeam])
 
   const handleRetain = async (auctionPlayerId: string, playerName: string, defaultBasePrice: number) => {
     const chosenPrice = customPrices[auctionPlayerId] ?? defaultBasePrice
@@ -99,6 +134,39 @@ export function RetentionRtmPage() {
       })
     } finally {
       setBusyPlayerId(null)
+    }
+  }
+
+  const handleConfirmRetention = async () => {
+    if (!myTeam) return
+    setConfirmingTeam(true)
+    try {
+      const result = await runWithLoading(`Confirming retention for ${myTeam.team_name}...`, async () => {
+        const out = await confirmTeamRetention(auction.id)
+        await resync()
+        return out
+      })
+      if (result.auction_started) {
+        notify({
+          title: 'All teams finished retention — Auction started!',
+          variant: 'success',
+        })
+        navigate(`/auctions/${auction.id}/live`)
+      } else {
+        notify({
+          title: `Retention confirmed for ${myTeam.team_name}`,
+          description: `${result.completed_teams}/${result.required_teams} teams completed.`,
+          variant: 'success',
+        })
+      }
+    } catch (err) {
+      notify({
+        title: 'Could not confirm retention',
+        description: err instanceof Error ? err.message : 'Unable to confirm retention',
+        variant: 'error',
+      })
+    } finally {
+      setConfirmingTeam(false)
     }
   }
 
@@ -158,16 +226,53 @@ export function RetentionRtmPage() {
             </div>
           ) : null}
 
-          {/* Team's Retained Players */}
-          <div className="space-y-2.5">
-            <h3 className="font-display text-base font-bold text-gold-300">
-              Your Retained Players ({myRetainedSquad.length} / {auction.max_retained_players})
-            </h3>
+          {/* Team's Retained Players + Confirmation Gate */}
+          <div className="space-y-3">
+            <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+              <h3 className="font-display text-base font-bold text-gold-300">
+                Your Retained Players ({myRetainedSquad.length} / {auction.max_retained_players})
+              </h3>
+              {canEditRetention && (
+                <div className="flex flex-wrap items-center gap-2">
+                  {myTeam.retention_completed && myRetainedSquad.length > 0 ? (
+                    <Badge variant="pitch" className="px-3 py-1.5 text-xs">
+                      <CheckCircle2 className="h-3.5 w-3.5" />
+                      Retention Confirmed ({retentionProgress.completedTeams.length}/
+                      {retentionProgress.requiredTeams.length} Teams Done)
+                    </Badge>
+                  ) : (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="pitch"
+                      soundEffect="confirm"
+                      loading={confirmingTeam}
+                      disabled={myRetainedSquad.length < 1 || confirmingTeam || busyPlayerId !== null}
+                      onClick={() => void handleConfirmRetention()}
+                      title={
+                        myRetainedSquad.length < 1
+                          ? 'Select at least 1 retention player first'
+                          : 'Lock your team retention selection so the auction can begin once all teams finish'
+                      }
+                    >
+                      <CheckCircle2 className="h-4 w-4" />
+                      Confirm &amp; Finish Retention
+                    </Button>
+                  )}
+                </div>
+              )}
+            </div>
             {myRetainedSquad.length === 0 ? (
-              <p className="text-xs text-slate-400">
-                No players retained yet. Select available players below to retain at the start of the auction.
+              <p className="text-xs text-amber-300">
+                Required before auction start: select at least 1 retention player below, then click Confirm &amp; Finish Retention.
               </p>
-            ) : (
+            ) : !myTeam.retention_completed && canEditRetention ? (
+              <p className="text-xs text-slate-300">
+                You may retain up to {auction.max_retained_players} player(s), or click{' '}
+                <strong className="text-pitch-400">Confirm &amp; Finish Retention</strong> when done.
+              </p>
+            ) : null}
+            {myRetainedSquad.length > 0 && (
               <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
                 {myRetainedSquad.map((entry) => {
                   const playerName = entry.player?.player_name ?? 'Player'
@@ -357,10 +462,13 @@ export function RetentionRtmPage() {
       <Card className="space-y-4">
         <CardHeader>
           <div>
-            <CardTitle>Franchise Retention Summary</CardTitle>
+            <CardTitle>
+              Stage 1 · Franchise Retention Checklist ({retentionProgress.completedTeams.length}/
+              {retentionProgress.requiredTeams.length} Ready)
+            </CardTitle>
             <CardDescription>
               {auction.retention_enabled
-                ? `Each team may retain up to ${auction.max_retained_players} player(s) before live bidding starts.`
+                ? `Every participating team must select at least 1 retention player (up to ${auction.max_retained_players}) before the remaining player pool auction begins.`
                 : 'Retention is disabled in Auction Settings.'}
             </CardDescription>
           </div>
@@ -370,10 +478,18 @@ export function RetentionRtmPage() {
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {teams.map((team) => {
             const teamRetained = retainedEntries.filter((r) => r.team_id === team.id)
+            const isRequired = retentionProgress.requiredTeams.some((t) => t.id === team.id)
+            const isDone = Boolean(team.retention_completed) && teamRetained.length > 0
             return (
               <div
                 key={team.id}
-                className="rounded-2xl border border-stadium-border bg-stadium-deep/80 p-3.5 space-y-2.5"
+                className={`rounded-2xl border p-3.5 space-y-2.5 ${
+                  isDone
+                    ? 'border-pitch-500/40 bg-pitch-500/5'
+                    : isRequired
+                    ? 'border-amber-400/40 bg-stadium-deep/80'
+                    : 'border-stadium-border bg-stadium-deep/80'
+                }`}
               >
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2.5 min-w-0">
@@ -394,9 +510,24 @@ export function RetentionRtmPage() {
                       </p>
                     </div>
                   </div>
-                  <Badge variant={teamRetained.length > 0 ? 'gold' : 'slate'}>
-                    {teamRetained.length} / {auction.max_retained_players}
-                  </Badge>
+                  <div className="flex items-center gap-1.5">
+                    {auction.retention_enabled && isRequired && (
+                      <Badge variant={isDone ? 'pitch' : 'gold'}>
+                        {isDone ? (
+                          <>
+                            <CheckCircle2 className="h-3 w-3" /> Done
+                          </>
+                        ) : (
+                          <>
+                            <Clock className="h-3 w-3" /> Pending
+                          </>
+                        )}
+                      </Badge>
+                    )}
+                    <Badge variant={teamRetained.length > 0 ? 'gold' : 'slate'}>
+                      {teamRetained.length} / {auction.max_retained_players}
+                    </Badge>
+                  </div>
                 </div>
 
                 {teamRetained.length > 0 ? (

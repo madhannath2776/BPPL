@@ -3,8 +3,12 @@ import { CheckCircle2, ShieldAlert, TrendingUp, XCircle } from 'lucide-react'
 import type { Auction, AuctionState, Player, Team, TeamSquadEntry } from '@/types/database'
 import { Button } from '@/components/ui/Button'
 import { Badge } from '@/components/ui/Badge'
-import { Input } from '@/components/ui/Input'
 import { formatCurrency } from '@/utils/currency'
+import {
+  ALLOWED_BID_INCREMENTS,
+  normalizeAllowedIncrement,
+  type AllowedBidIncrement,
+} from '@/utils/auctionRules'
 
 interface RtmPanelProps {
   auction: Auction
@@ -73,12 +77,15 @@ export function RtmPanel({
   onFinalizeMatch,
 }: RtmPanelProps) {
   const currentBid = state.highest_bid ?? 0
-  const minCounterBid = currentBid + Math.max(1, auction.minimum_increment)
-  const [counterBid, setCounterBid] = useState<number>(minCounterBid)
+  const minAllowedInc = normalizeAllowedIncrement(auction.minimum_increment)
+  const [selectedRtmIncrement, setSelectedRtmIncrement] = useState<AllowedBidIncrement>(minAllowedInc)
 
   useEffect(() => {
-    setCounterBid(minCounterBid)
-  }, [minCounterBid, state.bidding_status, state.current_auction_player_id])
+    setSelectedRtmIncrement((prev) => (prev < minAllowedInc ? minAllowedInc : prev))
+  }, [minAllowedInc, state.bidding_status, state.current_auction_player_id])
+
+  const effectiveRtmInc = selectedRtmIncrement < minAllowedInc ? minAllowedInc : selectedRtmIncrement
+  const counterBid = currentBid + effectiveRtmInc
 
   const isRtmOwner = Boolean(!isAdmin && myTeam?.id && rtmTeam?.id && myTeam.id === rtmTeam.id)
   const isHighestOwner = Boolean(!isAdmin && myTeam?.id && highestTeam?.id && myTeam.id === highestTeam.id)
@@ -91,7 +98,6 @@ export function RtmPanel({
       : 3
 
   const counterCheck = getTeamPurseCheck(auction, highestTeam, currentPlayer, squads, counterBid)
-  const counterBelowMin = counterBid < minCounterBid
 
   const rtmMatchCheck = getTeamPurseCheck(auction, rtmTeam, currentPlayer, squads, currentBid)
 
@@ -207,42 +213,38 @@ export function RtmPanel({
 
           {isHighestOwner ? (
             <div className="space-y-2.5">
-              <Input
-                label={`Final Revised Bid (Min ${formatCurrency(minCounterBid, auction.currency)})`}
-                type="number"
-                min={minCounterBid}
-                step={auction.minimum_increment}
-                value={counterBid}
-                onChange={(e) => setCounterBid(Number(e.target.value))}
-                hint={formatCurrency(counterBid || 0, auction.currency)}
-              />
-
-              <div className="flex flex-wrap gap-1.5">
-                {[1, 2, 5, 10].map((mult) => {
-                  const candidate = currentBid + auction.minimum_increment * mult
-                  return (
-                    <button
-                      key={mult}
-                      type="button"
-                      onClick={() => setCounterBid(candidate)}
-                      className={`rounded-md border px-2 py-1 text-[11px] font-semibold ${
-                        counterBid === candidate
-                          ? 'border-gold-400 bg-gold-500/20 text-gold-300'
-                          : 'border-stadium-border text-slate-300 hover:border-gold-400/50'
-                      }`}
-                    >
-                      +{formatCurrency(auction.minimum_increment * mult, auction.currency)}
-                    </button>
-                  )
-                })}
+              <div className="space-y-1.5">
+                <span className="block text-xs font-medium text-slate-300">
+                  Final Bid Increment (₹10 L / ₹25 L Only)
+                </span>
+                <div className="grid grid-cols-2 gap-2">
+                  {ALLOWED_BID_INCREMENTS.map((incVal) => {
+                    const disabledOption = incVal < minAllowedInc
+                    const isSelected = effectiveRtmInc === incVal
+                    const label = incVal === 1_000_000 ? '+₹10 Lakhs' : '+₹25 Lakhs'
+                    return (
+                      <button
+                        key={incVal}
+                        type="button"
+                        disabled={disabledOption}
+                        onClick={() => setSelectedRtmIncrement(incVal)}
+                        className={`rounded-xl border px-3 py-2 text-xs font-bold transition-colors ${
+                          disabledOption
+                            ? 'cursor-not-allowed border-stadium-border/50 bg-stadium-charcoal/40 text-slate-500'
+                            : isSelected
+                            ? 'border-gold-400 bg-gold-500/20 text-gold-300'
+                            : 'border-stadium-border bg-stadium-charcoal/70 text-slate-200 hover:border-gold-400/50'
+                        }`}
+                      >
+                        {label}
+                      </button>
+                    )
+                  })}
+                </div>
               </div>
 
-              {(counterBelowMin || !counterCheck.allowed) && (
-                <p className="text-xs font-medium text-crimson-400">
-                  {counterBelowMin
-                    ? `Final increase must be at least ${formatCurrency(minCounterBid, auction.currency)}`
-                    : counterCheck.reason}
-                </p>
+              {!counterCheck.allowed && (
+                <p className="text-xs font-medium text-crimson-400">{counterCheck.reason}</p>
               )}
 
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -250,7 +252,7 @@ export function RtmPanel({
                   variant="primary"
                   soundEffect="bid"
                   loading={busyAction === 'rtm-counter'}
-                  disabled={busyAction !== null || counterBelowMin || !counterCheck.allowed}
+                  disabled={busyAction !== null || !counterCheck.allowed}
                   onClick={() => void onSubmitCounterBid(counterBid)}
                 >
                   <TrendingUp className="h-4 w-4" />

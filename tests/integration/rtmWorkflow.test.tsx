@@ -103,7 +103,7 @@ function makeRoomContext(params: {
         currency: 'INR',
         max_teams: 15,
         initial_purse: 1200000000,
-        minimum_increment: 500000,
+        minimum_increment: 1000000,
         min_base_price: 3000000,
         max_base_price: null,
         bid_timer_seconds: 30,
@@ -212,14 +212,13 @@ describe('LiveAuctionPage Right To Match (RTM) Workflow', () => {
     )
     renderLivePage()
 
-    const input = screen.getByLabelText(/Final Revised Bid/i) as HTMLInputElement
-    fireEvent.change(input, { target: { value: '110000000' } })
+    fireEvent.click(screen.getByRole('button', { name: '+₹25 Lakhs' }))
 
     const raiseBtn = screen.getByRole('button', { name: /Raise to/i })
     fireEvent.click(raiseBtn)
 
     await waitFor(() => {
-      expect(mockSubmitRtmCounterBid).toHaveBeenCalledWith('a1', 110000000)
+      expect(mockSubmitRtmCounterBid).toHaveBeenCalledWith('a1', 102500000)
     })
 
     const keepBtn = screen.getByRole('button', { name: /Keep/i })

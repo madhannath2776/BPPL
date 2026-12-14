@@ -78,7 +78,7 @@ describe('LiveAuctionPage Custom Minimum Bid Increment & Personal Max Limit', ()
           currency: 'INR',
           max_teams: 15,
           initial_purse: 1200000000,
-          minimum_increment: 500000,
+          minimum_increment: 1000000,
           min_base_price: 3000000,
           max_base_price: null,
           bid_timer_seconds: 30,
@@ -163,26 +163,35 @@ describe('LiveAuctionPage Custom Minimum Bid Increment & Personal Max Limit', ()
       </LoadingProvider>
     )
 
-    const incInput = screen.getByLabelText(/My Bid Increment/i) as HTMLInputElement
+    // Only ₹10 L and ₹25 L increment options exist (no free number input)
+    expect(screen.queryByLabelText(/My Bid Increment/i)).not.toBeInTheDocument()
+    const inc10L = screen.getByRole('button', { name: '+₹10 Lakhs' })
+    const inc25L = screen.getByRole('button', { name: '+₹25 Lakhs' })
+    expect(inc10L).toBeInTheDocument()
+    expect(inc25L).toBeInTheDocument()
+
     const limitInput = screen.getByLabelText(/My Max Bid Limit/i) as HTMLInputElement
 
-    // Player raises bid step to ₹50 L (5000000) -> next bid becomes ₹2 Cr + ₹50 L = ₹2.50 Cr
-    fireEvent.change(incInput, { target: { value: '5000000' } })
-    expect(screen.getByRole('button', { name: /Place Bid.*₹2\.50 Cr/i })).toBeEnabled()
+    // Default ₹10 L increment -> ₹2.10 Cr
+    expect(screen.getByRole('button', { name: /Place Bid.*₹2\.10 Cr/i })).toBeEnabled()
 
-    // Setting a personal max limit below ₹2.50 Cr (e.g. ₹2.20 Cr) blocks the bid
+    // Player selects +₹25 Lakhs -> next bid becomes ₹2 Cr + ₹25 L = ₹2.25 Cr
+    fireEvent.click(inc25L)
+    expect(screen.getByRole('button', { name: /Place Bid.*₹2\.25 Cr/i })).toBeEnabled()
+
+    // Setting a personal max limit below ₹2.25 Cr (e.g. ₹2.20 Cr) blocks the bid
     fireEvent.change(limitInput, { target: { value: '22000000' } })
-    expect(screen.getByRole('button', { name: /Place Bid.*₹2\.50 Cr/i })).toBeDisabled()
+    expect(screen.getByRole('button', { name: /Place Bid.*₹2\.25 Cr/i })).toBeDisabled()
     expect(screen.getByText(/exceeds your personal limit/i)).toBeInTheDocument()
 
-    // Raising personal max limit to ₹3 Cr unlocks it and submits ₹2.50 Cr
+    // Raising personal max limit to ₹3 Cr unlocks it and submits ₹2.25 Cr
     fireEvent.change(limitInput, { target: { value: '30000000' } })
-    const bidBtn = screen.getByRole('button', { name: /Place Bid.*₹2\.50 Cr/i })
+    const bidBtn = screen.getByRole('button', { name: /Place Bid.*₹2\.25 Cr/i })
     expect(bidBtn).toBeEnabled()
     fireEvent.click(bidBtn)
 
     await waitFor(() => {
-      expect(mockPlaceBid).toHaveBeenCalledWith('a1', 'ap1', 25000000)
+      expect(mockPlaceBid).toHaveBeenCalledWith('a1', 'ap1', 22500000)
     })
   })
 })

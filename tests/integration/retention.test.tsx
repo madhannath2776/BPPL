@@ -6,12 +6,19 @@ import { RetentionRtmPage } from '@/pages/room/RetentionRtmPage'
 
 const mockRetainPlayer = vi.fn().mockResolvedValue(undefined)
 const mockUnretainPlayer = vi.fn().mockResolvedValue(undefined)
+const mockConfirmTeamRetention = vi.fn().mockResolvedValue({
+  team: { id: 't-mi', retention_completed: true },
+  auction_started: true,
+  completed_teams: 1,
+  required_teams: 1,
+})
 const mockResync = vi.fn().mockResolvedValue(undefined)
 const mockUseAuctionRoom = vi.fn()
 
 vi.mock('@/services/auctionService', () => ({
   retainPlayer: (...args: unknown[]) => mockRetainPlayer(...args),
   unretainPlayer: (...args: unknown[]) => mockUnretainPlayer(...args),
+  confirmTeamRetention: (...args: unknown[]) => mockConfirmTeamRetention(...args),
 }))
 
 vi.mock('@/pages/room/AuctionRoomShell', () => ({
@@ -179,5 +186,60 @@ describe('Pre-Auction Direct Team Retention UI', () => {
 
     expect(screen.getByText(/Retention happens at the start of the auction/i)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Retain for/i })).not.toBeInTheDocument()
+  })
+
+  it('allows a team owner to confirm & finish retention once at least one player is retained', async () => {
+    mockUseAuctionRoom.mockReturnValue({
+      snapshot: {
+        ...baseSnapshot,
+        members: [
+          {
+            id: 'm-1',
+            auction_id: 'a1',
+            user_id: 'u-mi',
+            team_id: 't-mi',
+            role: 'team_owner',
+            membership_status: 'active',
+            is_ready: true,
+            joined_at: '',
+            last_seen_at: '',
+          },
+        ],
+        squads: [
+          {
+            id: 'sq-1',
+            auction_id: 'a1',
+            team_id: 't-mi',
+            player_id: 'p-1',
+            auction_player_id: 'ap-1',
+            purchase_price: 20000000,
+            purchase_type: 'retention',
+            purchased_at: '',
+            player: availablePlayer.player,
+          },
+        ],
+      },
+      myRole: 'team_owner',
+      myTeam: miTeam,
+      isAdmin: false,
+      resync: mockResync,
+    })
+
+    render(
+      <LoadingProvider>
+        <ToastProvider>
+          <RetentionRtmPage />
+        </ToastProvider>
+      </LoadingProvider>
+    )
+
+    const confirmBtn = screen.getByRole('button', { name: /Confirm & Finish Retention/i })
+    expect(confirmBtn).toBeEnabled()
+    fireEvent.click(confirmBtn)
+
+    await waitFor(() => {
+      expect(mockConfirmTeamRetention).toHaveBeenCalledWith('a1')
+      expect(mockResync).toHaveBeenCalled()
+    })
   })
 })
