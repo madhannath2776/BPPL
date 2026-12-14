@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { LoadingProvider } from '@/contexts/LoadingContext'
 import { ToastProvider } from '@/contexts/ToastContext'
 import { LiveAuctionPage } from '@/pages/room/LiveAuctionPage'
+import { soundFx } from '@/utils/audio'
 
 const mockPlaceBid = vi.fn().mockResolvedValue({ timer_extended: false })
 const mockResync = vi.fn().mockResolvedValue(undefined)
@@ -193,5 +194,108 @@ describe('LiveAuctionPage Custom Minimum Bid Increment & Personal Max Limit', ()
     await waitFor(() => {
       expect(mockPlaceBid).toHaveBeenCalledWith('a1', 'ap1', 22500000)
     })
+  })
+
+  it('plays 3-2-1 countdown SFX and renders Going Once / Twice / Final Call banner for remainingSeconds 3..1', () => {
+    const playSpy = vi.spyOn(soundFx, 'play').mockReturnValue(true)
+
+    const makeCtxWithSeconds = (sec: number) => ({
+      snapshot: {
+        auction: {
+          id: 'a1',
+          auction_name: 'TATA IPL 2027',
+          tournament_name: 'BPPL',
+          season: '2027',
+          description: null,
+          auction_date: null,
+          host_name: 'Admin',
+          created_by: 'u-admin',
+          room_code: 'ROOM27',
+          status: 'live',
+          visibility: 'private',
+          currency: 'INR',
+          max_teams: 15,
+          initial_purse: 1200000000,
+          minimum_increment: 1000000,
+          min_base_price: 3000000,
+          max_base_price: null,
+          bid_timer_seconds: 30,
+          timer_extension_seconds: 10,
+          timer_extension_threshold_seconds: 5,
+          squad_minimum: 0,
+          squad_maximum: 25,
+          overseas_limit: 8,
+          home_country: 'India',
+          retention_enabled: true,
+          max_retained_players: 4,
+          rtm_enabled: false,
+          allow_spectators: true,
+          allow_multiple_owners_per_team: false,
+          created_at: '',
+          started_at: '',
+          completed_at: null,
+        },
+        state: {
+          auction_id: 'a1',
+          current_player_id: 'p1',
+          current_auction_player_id: 'ap1',
+          highest_bid: 20000000,
+          highest_team_id: 't-csk',
+          highest_bidder_user_id: 'u-csk',
+          bidding_status: 'bidding',
+          bid_started_at: new Date().toISOString(),
+          bid_ends_at: new Date(Date.now() + sec * 1000).toISOString(),
+          state_version: 2,
+          updated_at: new Date().toISOString(),
+        },
+        teams: [],
+        members: [],
+        auctionPlayers: [],
+        squads: [],
+        recentBids: [],
+        recentEvents: [],
+        serverTimeOffsetMs: 0,
+      },
+      remainingSeconds: sec,
+      myRole: 'team_owner',
+      myTeam: null,
+      isAdmin: false,
+      resync: mockResync,
+    })
+
+    mockUseAuctionRoom.mockReturnValue(makeCtxWithSeconds(3))
+    const { rerender } = render(
+      <LoadingProvider>
+        <ToastProvider>
+          <LiveAuctionPage />
+        </ToastProvider>
+      </LoadingProvider>
+    )
+    expect(screen.getByText(/Going Once · 3/i)).toBeInTheDocument()
+    expect(playSpy).toHaveBeenCalledWith('countdown_tick')
+
+    mockUseAuctionRoom.mockReturnValue(makeCtxWithSeconds(2))
+    rerender(
+      <LoadingProvider>
+        <ToastProvider>
+          <LiveAuctionPage />
+        </ToastProvider>
+      </LoadingProvider>
+    )
+    expect(screen.getByText(/Going Twice · 2/i)).toBeInTheDocument()
+    expect(playSpy).toHaveBeenCalledWith('countdown_tick')
+
+    mockUseAuctionRoom.mockReturnValue(makeCtxWithSeconds(1))
+    rerender(
+      <LoadingProvider>
+        <ToastProvider>
+          <LiveAuctionPage />
+        </ToastProvider>
+      </LoadingProvider>
+    )
+    expect(screen.getByText(/Final Call · 1/i)).toBeInTheDocument()
+    expect(playSpy).toHaveBeenCalledWith('countdown_final')
+
+    playSpy.mockRestore()
   })
 })

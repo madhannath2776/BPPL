@@ -201,6 +201,10 @@ export type SfxType =
   | 'nav'
   | 'confirm'
   | 'bid'
+  | 'countdown_tick'
+  | 'countdown_final'
+  | 'sold'
+  | 'unsold'
   | 'rtm_accept'
   | 'rtm_reject'
   | 'select_player'
@@ -211,6 +215,10 @@ const VALID_SFX = new Set<string>([
   'nav',
   'confirm',
   'bid',
+  'countdown_tick',
+  'countdown_final',
+  'sold',
+  'unsold',
   'rtm_accept',
   'rtm_reject',
   'select_player',
@@ -227,19 +235,38 @@ interface ToneStep {
 }
 
 const SFX_PATTERNS: Record<SfxType, ToneStep[]> = {
-  // Very subtle short tap for normal UI buttons
-  click: [{ freq: 700, endFreq: 430, delayMs: 0, durationMs: 28, gain: 0.075, wave: 'sine' }],
+  // Subtle crisp tap for normal UI buttons
+  click: [{ freq: 700, endFreq: 430, delayMs: 0, durationMs: 30, gain: 0.12, wave: 'sine' }],
   // Crisp light navigation sound
-  nav: [{ freq: 820, endFreq: 560, delayMs: 0, durationMs: 36, gain: 0.085, wave: 'sine' }],
+  nav: [{ freq: 820, endFreq: 560, delayMs: 0, durationMs: 38, gain: 0.13, wave: 'sine' }],
   // Warm confirmation two-note chime
   confirm: [
-    { freq: 523.25, delayMs: 0, durationMs: 65, gain: 0.12, wave: 'triangle' },
-    { freq: 783.99, delayMs: 55, durationMs: 95, gain: 0.13, wave: 'sine' },
+    { freq: 523.25, delayMs: 0, durationMs: 65, gain: 0.16, wave: 'triangle' },
+    { freq: 783.99, delayMs: 55, durationMs: 95, gain: 0.18, wave: 'sine' },
   ],
-  // Punchy upward chirp for Bid / Place Bid
+  // Punchy upward stadium chime for Bid / Place Bid button
   bid: [
-    { freq: 520, endFreq: 780, delayMs: 0, durationMs: 65, gain: 0.15, wave: 'triangle' },
-    { freq: 780, endFreq: 1046.5, delayMs: 50, durationMs: 85, gain: 0.16, wave: 'triangle' },
+    { freq: 520, endFreq: 780, delayMs: 0, durationMs: 70, gain: 0.26, wave: 'triangle' },
+    { freq: 780, endFreq: 1174.66, delayMs: 55, durationMs: 110, gain: 0.28, wave: 'triangle' },
+  ],
+  // Crisp 3-2 countdown pip during final 3 seconds
+  countdown_tick: [{ freq: 880, endFreq: 740, delayMs: 0, durationMs: 95, gain: 0.25, wave: 'sine' }],
+  // Urgent final 1-second call tone before hammer falls
+  countdown_final: [
+    { freq: 1174.66, delayMs: 0, durationMs: 75, gain: 0.28, wave: 'triangle' },
+    { freq: 1396.91, delayMs: 70, durationMs: 120, gain: 0.30, wave: 'triangle' },
+  ],
+  // Sold fanfare chime
+  sold: [
+    { freq: 523.25, delayMs: 0, durationMs: 70, gain: 0.22, wave: 'triangle' },
+    { freq: 659.25, delayMs: 65, durationMs: 70, gain: 0.24, wave: 'triangle' },
+    { freq: 783.99, delayMs: 130, durationMs: 75, gain: 0.25, wave: 'triangle' },
+    { freq: 1046.5, delayMs: 195, durationMs: 150, gain: 0.28, wave: 'sine' },
+  ],
+  // Unsold muted drop
+  unsold: [
+    { freq: 329.63, delayMs: 0, durationMs: 90, gain: 0.20, wave: 'triangle' },
+    { freq: 220, endFreq: 185, delayMs: 80, durationMs: 140, gain: 0.20, wave: 'sine' },
   ],
   // Celebratory rising chord arp for RTM Accept / Match
   rtm_accept: [

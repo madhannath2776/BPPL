@@ -193,7 +193,7 @@ export function useLiveAuction(auctionId: string | undefined) {
       setRemainingSeconds((prev) => (prev === next ? prev : next))
     }
     updateTimer()
-    const timer = window.setInterval(updateTimer, 500)
+    const timer = window.setInterval(updateTimer, 250)
     return () => window.clearInterval(timer)
   }, [snapshot?.state.bid_ends_at, snapshot?.state.bidding_status, snapshot?.serverTimeOffsetMs])
 

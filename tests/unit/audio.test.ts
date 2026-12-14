@@ -189,9 +189,16 @@ describe('SoundEffectsController (Button & Action Web Audio SFX)', () => {
     document.getElementById('btn-disabled')!.click()
     expect(oscCreated).toEqual([])
 
+    oscCreated = []
+    soundFx.play('countdown_tick')
+    soundFx.play('countdown_final')
+    soundFx.play('sold')
+    soundFx.play('unsold')
+    expect(oscCreated).toEqual([880, 1174.66, 1396.91, 523.25, 659.25, 783.99, 1046.5, 329.63, 220])
+
     introAudio.setMuted(true)
     document.getElementById('btn-bid')!.click()
-    expect(oscCreated).toEqual([])
+    expect(oscCreated).toEqual([880, 1174.66, 1396.91, 523.25, 659.25, 783.99, 1046.5, 329.63, 220])
 
     detach()
   })

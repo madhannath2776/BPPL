@@ -36,6 +36,7 @@ import { Modal } from '@/components/ui/Modal'
 import { Input } from '@/components/ui/Input'
 import { SelectField } from '@/components/ui/Select'
 import { formatCurrency } from '@/utils/currency'
+import { soundFx } from '@/utils/audio'
 import {
   ALLOWED_BID_INCREMENTS,
   getCountryBadge,
@@ -103,6 +104,8 @@ export function LiveAuctionPage() {
   const [showUnsold, setShowUnsold] = useState(false)
   const prevStatusRef = useRef<string>(state.bidding_status)
   const prevNomPlayerRef = useRef<string | null>(state.current_auction_player_id)
+  const prevHighestBidRef = useRef<number | null>(state.highest_bid)
+  const lastCountdownBeepKeyRef = useRef<string | null>(null)
 
   const currentAp = useMemo(
     () => auctionPlayers.find((ap) => ap.id === state.current_auction_player_id) ?? null,
@@ -136,13 +139,52 @@ export function LiveAuctionPage() {
     }
     if (state.bidding_status === 'sold' && prevStatusRef.current !== 'sold') {
       setShowSold(true)
+      soundFx.play('sold')
     }
     if (state.bidding_status === 'unsold' && prevStatusRef.current !== 'unsold') {
       setShowUnsold(true)
+      soundFx.play('unsold')
     }
     prevStatusRef.current = state.bidding_status
     prevNomPlayerRef.current = state.current_auction_player_id
   }, [state.bidding_status, state.current_auction_player_id])
+
+  // Play bid chime when another team places a higher bid
+  useEffect(() => {
+    const prevBid = prevHighestBidRef.current
+    prevHighestBidRef.current = state.highest_bid
+    if (
+      state.bidding_status === 'bidding' &&
+      state.highest_bid !== null &&
+      (prevBid === null || state.highest_bid > prevBid) &&
+      state.highest_team_id &&
+      state.highest_team_id !== myTeam?.id
+    ) {
+      soundFx.play('bid')
+    }
+  }, [state.bidding_status, state.highest_bid, state.highest_team_id, myTeam?.id])
+
+  // Play 3-2-1 countdown sound during the final 3 seconds of bidding
+  useEffect(() => {
+    if (
+      auction.status !== 'live' ||
+      state.bidding_status !== 'bidding' ||
+      remainingSeconds < 1 ||
+      remainingSeconds > 3
+    ) {
+      return
+    }
+    const beepKey = `${state.current_auction_player_id ?? ''}-${state.state_version}-${remainingSeconds}`
+    if (lastCountdownBeepKeyRef.current === beepKey) return
+    lastCountdownBeepKeyRef.current = beepKey
+    soundFx.play(remainingSeconds === 1 ? 'countdown_final' : 'countdown_tick')
+  }, [
+    auction.status,
+    state.bidding_status,
+    state.current_auction_player_id,
+    state.state_version,
+    remainingSeconds,
+  ])
 
   // Automatically settle SOLD/UNSOLD on server when countdown reaches 0
   useEffect(() => {
@@ -608,6 +650,26 @@ export function LiveAuctionPage() {
                   style={{ width: `${state.bidding_status === 'bidding' ? timerPercent : 0}%` }}
                 />
               </div>
+
+              {/* 3 · 2 · 1 Final Call Countdown Banner */}
+              {state.bidding_status === 'bidding' && remainingSeconds >= 1 && remainingSeconds <= 3 && (
+                <div
+                  role="status"
+                  aria-live="assertive"
+                  className="flex items-center justify-center gap-3 rounded-2xl border-2 border-crimson-500/80 bg-crimson-500/15 px-4 py-2 text-center animate-pulse"
+                >
+                  <span className="flex h-8 w-8 items-center justify-center rounded-full bg-crimson-500 font-display text-lg font-extrabold text-white">
+                    {remainingSeconds}
+                  </span>
+                  <span className="font-display text-sm font-bold uppercase tracking-widest text-crimson-200">
+                    {remainingSeconds === 3
+                      ? 'Going Once · 3'
+                      : remainingSeconds === 2
+                      ? 'Going Twice · 2'
+                      : 'Final Call · 1'}
+                  </span>
+                </div>
+              )}
 
               {/* Highest Bid Display */}
               <div className="rounded-3xl border border-gold-400/30 bg-gradient-to-b from-stadium-deep to-black/70 p-6 text-center">
